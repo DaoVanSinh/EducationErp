@@ -19,7 +19,7 @@ export function LandingCalculatorSummary({ calculation, onConsult }: LandingCalc
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#fed7aa] bg-white px-3.5 py-1 text-[11px] font-bold tracking-wider text-[#ea580c] uppercase">
             <Calculator className="h-3.5 w-3.5" aria-hidden />
-            Bảng dự toán trực tuyến
+            Tạm tính học phí
           </span>
           <span className="text-[12px] font-semibold text-[#64748b]">
             {isGroup ? `${calculation.unitCount} người · 1 khoá` : `${calculation.unitCount} khoá`}
@@ -30,16 +30,16 @@ export function LandingCalculatorSummary({ calculation, onConsult }: LandingCalc
         <HeadlineCard calculation={calculation} isGroup={isGroup} />
 
         <dl className="mt-5 space-y-3 text-[13.5px]">
-          <Row label={isGroup ? `Học phí gốc cả nhóm (${calculation.unitCount} người)` : `Tổng học phí gốc (${calculation.unitCount} khoá)`}>
+          <Row label={isGroup ? `Học phí gốc (${calculation.unitCount} người × 1 khoá)` : `Học phí gốc (${calculation.unitCount} khoá)`}>
             <span className="font-bold text-[#1e293b]">{formatter.currency(calculation.baseTuitionVnd)}</span>
           </Row>
-          <Row label={isGroup ? "Ưu đãi nhóm học chung" : "Mức ưu đãi Combo lộ trình"}>
+          <Row label={isGroup ? "Giảm giá nhóm" : "Giảm giá combo"}>
             <span className="rounded-full border border-[#fed7aa] bg-[#fff7ed] px-2.5 py-0.5 text-[12px] font-bold text-[#ea580c]">
               -{calculation.appliedDiscountPercent}%
             </span>
           </Row>
           <div className="flex items-center justify-between border-t border-[#fed7aa]/70 pt-3 text-emerald-600">
-            <dt className="font-semibold">{isGroup ? "Cả nhóm tiết kiệm" : "Tiết kiệm ngay"}</dt>
+            <dt className="font-semibold">{isGroup ? "Cả nhóm tiết kiệm được" : "Bạn tiết kiệm được"}</dt>
             <dd className="text-[16px] font-black">-{formatter.currency(calculation.discountSavedVnd)}</dd>
           </div>
         </dl>
@@ -57,25 +57,31 @@ export function LandingCalculatorSummary({ calculation, onConsult }: LandingCalc
         onClick={onConsult}
         className="mt-7 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#ff8c42] to-[#ff5e62] px-6 py-4 text-[14px] font-bold text-white shadow-[0_10px_28px_rgba(255,140,66,0.32)] transition-all hover:opacity-95"
       >
-        {isGroup ? "Đăng ký nhóm & giữ ưu đãi" : "Nhận báo giá & Giữ ưu đãi Combo này"}
+        {isGroup ? "Đăng ký nhóm" : "Đăng ký combo"}
         <ArrowRight className="h-4 w-4" aria-hidden />
       </button>
     </div>
   );
 }
 
+/** Nhóm: số to là tổng cả nhóm (N người × học phí, đã trừ ưu đãi); phần mỗi người đóng nằm ngay bên dưới. */
 function HeadlineCard({ calculation, isGroup }: { readonly calculation: TuitionCalculationResult; readonly isGroup: boolean }) {
   return (
     <div className="mt-6 rounded-2xl border border-[#fed7aa] bg-white/90 p-5 shadow-xs">
       <p className="text-[12px] font-semibold text-[#64748b] uppercase">
-        {isGroup ? "Mỗi người đóng sau ưu đãi nhóm" : "Học phí thực đóng sau ưu đãi Combo"}
+        {isGroup ? `Cả nhóm ${calculation.unitCount} người cần đóng (đã giảm)` : "Học phí cần đóng (đã giảm)"}
       </p>
       <p className="mt-1 text-[32px] font-black tracking-tight text-[#ea580c] sm:text-[36px]">
-        {formatter.currency(calculation.perPersonVnd)}
+        {formatter.currency(calculation.netTuitionVnd)}
       </p>
+      {isGroup && (
+        <p className="mt-1 text-[13px] font-bold text-[#1e293b]">
+          Mỗi người đóng {formatter.currency(calculation.perPersonVnd)}
+        </p>
+      )}
       {calculation.costPerSessionVnd > 0 && (
         <p className="mt-1 text-[12.5px] font-semibold text-emerald-600">
-          Trung bình chỉ ~{formatter.currency(calculation.costPerSessionVnd)} / buổi học
+          Trung bình chỉ ~{formatter.currency(calculation.costPerSessionVnd)} / buổi học{isGroup ? " mỗi người" : ""}
         </p>
       )}
     </div>

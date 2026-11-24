@@ -14,8 +14,8 @@ interface LandingCalculatorSectionProps {
 }
 
 const MODE_TABS: readonly { readonly mode: CalculatorMode; readonly label: string; readonly icon: typeof Users }[] = [
-  { mode: CALCULATOR_MODE.multiCourse, label: "Một người, nhiều khoá", icon: BookCopy },
-  { mode: CALCULATOR_MODE.group, label: "Rủ bạn học chung (nhóm)", icon: Users },
+  { mode: CALCULATOR_MODE.multiCourse, label: "Đăng ký combo", icon: BookCopy },
+  { mode: CALCULATOR_MODE.group, label: "Đăng ký nhóm", icon: Users },
 ];
 
 export function LandingCalculatorSection({ calculator, comboTiers, onConsult }: LandingCalculatorSectionProps) {
@@ -26,7 +26,7 @@ export function LandingCalculatorSection({ calculator, comboTiers, onConsult }: 
           badge="DỰ TOÁN HỌC PHÍ & ƯU ĐÃI COMBO"
           title="Công cụ tính"
           highlight="Học phí & Ưu đãi"
-          subtitle="Đăng ký nhiều khoá cho một người, hoặc rủ bạn bè học chung một khoá — cả hai cách đều được giảm theo số suất học."
+          subtitle="Đăng ký combo: một người học nhiều khoá. Đăng ký nhóm: nhiều người học chung một khoá. Cả hai đều được giảm học phí."
         />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">

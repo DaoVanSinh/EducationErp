@@ -59,12 +59,8 @@ export function LandingCourseCard({ course, index, onOpenDetail }: LandingCourse
             {course.code}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fffaf5] px-3 py-1 text-[11px] font-semibold text-[#475569]">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                course.openClassCount > 0 ? "bg-emerald-500" : "bg-amber-400"
-              }`}
-            />
-            {course.openClassCount > 0 ? `${course.openClassCount} lớp đang mở` : "Sắp khai giảng"}
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {course.openClassCount} lớp sắp khai giảng
           </span>
         </div>
 

@@ -106,9 +106,14 @@ public class GetLandingOverview {
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().fullName()));
     }
 
+    /**
+     * Chỉ khoá có ít nhất một lớp đang tuyển sinh: trang chủ dành cho khách tìm lớp để đăng ký, khoá chưa mở lớp thì
+     * khách không đăng ký được nên không đưa ra (cả danh mục, công cụ tính học phí lẫn số liệu đầu trang).
+     */
     private static List<LandingCourseItem> toCourseItems(
             List<ActiveCourseSnapshot> activeCourses, Map<UUID, Long> openClassCountByCourse) {
         return activeCourses.stream()
+                .filter(course -> openClassCountByCourse.containsKey(course.id()))
                 .map(course -> new LandingCourseItem(
                         course.id(),
                         course.code(),

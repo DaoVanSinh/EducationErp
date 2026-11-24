@@ -1,4 +1,5 @@
 import type { ConsultPrefill } from "@/modules/landing/hooks/use-consultation-form";
+import { classSummary, courseSummary } from "@/modules/landing/model/consult-summary";
 import { sessionCountLabel } from "@/modules/landing/model/landing-class-rules";
 import type { LandingClass, LandingCourse } from "@/modules/landing/model/landing-schema";
 import { LandingCourseClassRow } from "@/modules/landing/ui/landing-course-class-row";
@@ -109,11 +110,11 @@ export function LandingCourseModal({
               <div>
                 <h4 className="mb-3 flex items-center gap-2 text-[14px] font-extrabold text-[#1e293b] uppercase">
                   <Clock className="h-4 w-4 text-[#ff5e62]" />
-                  Danh sách lớp đang mở ({courseClasses.length} lớp)
+                  Lớp sắp khai giảng ({courseClasses.length} lớp)
                 </h4>
                 {courseClasses.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-[#fed7aa] bg-[#fffaf5] p-4 text-[13.5px] text-[#475569]">
-                    Khoá học đang xếp lịch khai giảng đợt mới. Đăng ký tư vấn để giữ chỗ ưu tiên!
+                    Khoá này chưa có lớp sắp khai giảng. Để lại thông tin tư vấn, trung tâm sẽ báo bạn ngay khi có lịch mới.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -122,7 +123,12 @@ export function LandingCourseModal({
                         key={cls.id}
                         cls={cls}
                         onReserve={() =>
-                          onConsultCourse({ courseId: course.id, branchId: cls.branchId, notes: `Giữ chỗ lớp ${cls.code}.` })
+                          onConsultCourse({
+                            courseId: course.id,
+                            branchId: cls.branchId,
+                            notes: `Giữ chỗ lớp ${cls.code}.`,
+                            summary: classSummary(course, cls),
+                          })
                         }
                       />
                     ))}
@@ -137,11 +143,11 @@ export function LandingCourseModal({
               </button>
               <button
                 type="button"
-                onClick={() => onConsultCourse({ courseId: course.id })}
+                onClick={() => onConsultCourse({ courseId: course.id, summary: courseSummary(course) })}
                 className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#ff8c42] to-[#ff5e62] px-7 py-3 text-[13.5px] font-bold text-white shadow-[0_8px_20px_rgba(255,140,66,0.28)]"
               >
                 <Sparkles className="h-4 w-4" />
-                Đăng ký tư vấn khoá {course.code}
+                Đăng ký khoá {course.code}
               </button>
             </div>
           </m.div>

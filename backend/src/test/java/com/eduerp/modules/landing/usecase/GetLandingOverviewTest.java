@@ -70,7 +70,16 @@ class GetLandingOverviewTest {
                         36,
                         new BigDecimal("12500000"),
                         List.of(new GradeColumnResponse(columnId, "Giữa kỳ", new BigDecimal("40"),
-                                new BigDecimal("10"), 1)))));
+                                new BigDecimal("10"), 1))),
+                // Khoá chưa có lớp nào đang tuyển sinh: khách không đăng ký được nên không được đưa ra trang chủ.
+                new CoursesManagement.ActiveCourseSnapshot(
+                        UUID.randomUUID(),
+                        "ENG-GTCB",
+                        "Tiếng Anh giao tiếp cơ bản",
+                        null,
+                        36,
+                        new BigDecimal("4500000"),
+                        List.of())));
 
         when(courses.listEnrollingClasses()).thenReturn(List.of(
                 new CoursesManagement.ActiveClassSnapshot(
@@ -128,7 +137,7 @@ class GetLandingOverviewTest {
         assertThat(result.stats().activeBranchCount()).isEqualTo(1);
         assertThat(result.stats().maxComboDiscountPercent()).isEqualByComparingTo("15");
 
-        assertThat(result.courses()).hasSize(1);
+        assertThat(result.courses()).extracting(c -> c.code()).containsExactly("ENG-IELTS");
         assertThat(result.courses().getFirst().openClassCount()).isEqualTo(1);
         assertThat(result.classes().getFirst().branchName()).isEqualTo("Cơ sở Quận 1");
         // 25 chỗ, 5 người đang học: khách thấy còn 20 chỗ và lớp còn đang tuyển.

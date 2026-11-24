@@ -8,6 +8,17 @@ export interface LandingHeroVisualProps {
   readonly onExploreCourses: () => void;
 }
 
+/**
+ * Dòng phụ dưới tên khoá nổi bật. Số lớp phải là của chính khoá đó - trước đây ghép tên một khoá với số lớp
+ * của cả trung tâm nên khách đọc thành "khoá này có 3 lớp". Chưa có khoá nổi bật thì mới dùng số toàn trung tâm.
+ */
+function heroCourseBadgeText(stats: LandingStats, featuredCourse?: LandingCourse): string {
+  if (featuredCourse) {
+    return `${featuredCourse.openClassCount} lớp sắp khai giảng`;
+  }
+  return `${stats.activeClassCount} lớp sắp khai giảng • ${stats.activeBranchCount} cơ sở`;
+}
+
 export function LandingHeroVisual({
   stats,
   featuredCourse,
@@ -20,6 +31,7 @@ export function LandingHeroVisual({
       ? formatter.currency(featuredCourse.tuitionFee)
       : "Ưu đãi học phí";
   const maxDiscount = stats.maxComboDiscountPercent > 0 ? stats.maxComboDiscountPercent : 15;
+  const courseBadgeText = heroCourseBadgeText(stats, featuredCourse);
 
   return (
     <div className="relative flex min-h-[500px] items-center justify-center">
@@ -105,7 +117,7 @@ export function LandingHeroVisual({
             <div className="min-w-0">
               <div className="truncate text-xs font-extrabold text-[#1e293b]">{courseTitle}</div>
               <div className="mt-0.5 text-[11px] font-bold text-[#ea580c]">
-                {stats.activeClassCount} lớp mở • {stats.activeBranchCount} cơ sở
+                {courseBadgeText}
               </div>
             </div>
           </div>

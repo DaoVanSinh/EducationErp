@@ -9,6 +9,7 @@ import {
   pricedCourses,
   type CalculatorMode,
 } from "@/modules/landing/model/tuition-calculator-rules";
+import { calculatorSummary, type ConsultSummary } from "@/modules/landing/model/consult-summary";
 import { useMemo, useState } from "react";
 
 export type { TuitionCalculationResult } from "@/modules/landing/model/tuition-calculator-rules";
@@ -17,6 +18,7 @@ export type { TuitionCalculationResult } from "@/modules/landing/model/tuition-c
 export interface CalculatorConsultRequest {
   readonly courseId?: string;
   readonly notes: string;
+  readonly summary: ConsultSummary;
 }
 
 export function useTuitionCalculator(courses: readonly LandingCourse[], comboTiers: readonly LandingComboTier[]) {
@@ -61,6 +63,7 @@ export function useTuitionCalculator(courses: readonly LandingCourse[], comboTie
   const consultRequest: CalculatorConsultRequest = {
     courseId: chosen.length === 1 ? chosen[0]?.id : undefined,
     notes: consultationNote(calculation, chosen),
+    summary: calculatorSummary(calculation, chosen),
   };
 
   return {

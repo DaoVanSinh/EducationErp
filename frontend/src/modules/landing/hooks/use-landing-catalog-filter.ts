@@ -1,8 +1,8 @@
 import type { LandingBranch, LandingClass, LandingCourse } from "@/modules/landing/model/landing-schema";
 import { useMemo, useState, type ChangeEvent } from "react";
 
+/** Backend chỉ trả khoá đang có lớp tuyển sinh, nên bộ lọc chỉ còn chọn cơ sở: tất cả hoặc một cơ sở. */
 export const COURSE_FILTER_ALL = "all";
-export const COURSE_FILTER_OPEN = "open-classes";
 
 export interface CourseFilterCategory {
   readonly id: string;
@@ -15,7 +15,6 @@ function matchesCourseFilter(
   courseIdsInBranch: ReadonlySet<string>,
 ): boolean {
   if (selectedCategory === COURSE_FILTER_ALL) return true;
-  if (selectedCategory === COURSE_FILTER_OPEN) return course.openClassCount > 0;
   return courseIdsInBranch.has(course.id);
 }
 
@@ -39,15 +38,11 @@ export function useLandingCatalogFilter(
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
 
   const categories: readonly CourseFilterCategory[] = useMemo(() => {
-    const base: CourseFilterCategory[] = [
-      { id: COURSE_FILTER_ALL, label: "Tất cả khoá học" },
-      { id: COURSE_FILTER_OPEN, label: "Có lớp đang tuyển sinh" },
-    ];
     const branchPills = branches.map((b) => ({
       id: b.id,
       label: b.name,
     }));
-    return [...base, ...branchPills];
+    return [{ id: COURSE_FILTER_ALL, label: "Tất cả cơ sở" }, ...branchPills];
   }, [branches]);
 
   const courseIdsInSelectedBranch = useMemo(() => {

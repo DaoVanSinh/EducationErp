@@ -12,6 +12,7 @@ import { LandingFooter } from "@/modules/landing/ui/landing-footer";
 import { LandingHeader } from "@/modules/landing/ui/landing-header";
 import { LandingHeroSection } from "@/modules/landing/ui/landing-hero-section";
 import { LandingOverviewCards } from "@/modules/landing/ui/landing-overview-cards";
+import { LandingQuickRegisterModal } from "@/modules/landing/ui/landing-quick-register-modal";
 import { LandingRoadmapSection } from "@/modules/landing/ui/landing-roadmap-section";
 import { LandingStickySubnav } from "@/modules/landing/ui/landing-sticky-subnav";
 import { LandingTeachersSection } from "@/modules/landing/ui/landing-teachers-section";
@@ -30,6 +31,7 @@ export function LandingPage() {
     calculator,
     groupDiscountPercent,
     consultationForm,
+    quickRegister,
     onSelectTab,
     onScrollToSection,
     onToggleMobileMenu,
@@ -154,6 +156,18 @@ export function LandingPage() {
         brandName={centerInfo.brandName}
         hotlineDisplay={centerInfo.hotlineDisplay}
         onClose={consultationForm.onCloseSuccessModal}
+      />
+
+      <LandingQuickRegisterModal
+        register={quickRegister}
+        branches={overview.branches}
+        hotlineDisplay={centerInfo.hotlineDisplay}
+      />
+      <LandingConsultationModal
+        isOpen={quickRegister.isSuccessOpen}
+        brandName={centerInfo.brandName}
+        hotlineDisplay={centerInfo.hotlineDisplay}
+        onClose={quickRegister.onCloseSuccess}
       />
     </div>
   );

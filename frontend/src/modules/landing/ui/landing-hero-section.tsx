@@ -43,7 +43,7 @@ export function LandingHeroSection({
 }: LandingHeroSectionProps) {
   const statItems = [
     { label: "Khoá đào tạo", value: stats.activeCourseCount, icon: BookOpen, tone: "bg-[#fff7ed] text-[#ea580c]" },
-    { label: "Lớp đang mở", value: stats.activeClassCount, icon: CalendarCheck2, tone: "bg-[#fff1f2] text-[#ff5e62]" },
+    { label: "Lớp sắp khai giảng", value: stats.activeClassCount, icon: CalendarCheck2, tone: "bg-[#fff1f2] text-[#ff5e62]" },
     { label: "Giảng viên", value: stats.activeTeacherCount, icon: Users, tone: "bg-[#fff7ed] text-[#ea580c]" },
     { label: "Cơ sở đào tạo", value: stats.activeBranchCount, icon: Building2, tone: "bg-[#fff1f2] text-[#ff5e62]" },
   ] as const;

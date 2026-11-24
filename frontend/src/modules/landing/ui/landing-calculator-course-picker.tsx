@@ -11,8 +11,8 @@ export function LandingCalculatorCoursePicker({ calculator }: { readonly calcula
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[17px] font-extrabold text-[#1e293b]">Chọn nhanh gói lộ trình</h3>
-          <p className="text-[13px] text-[#64748b]">Bấm vào từng khoá học bên dưới để thêm hoặc bớt khỏi gói</p>
+          <h3 className="text-[17px] font-extrabold text-[#1e293b]">Chọn các khoá bạn muốn học</h3>
+          <p className="text-[13px] text-[#64748b]">Bấm vào từng khoá bên dưới để thêm hoặc bớt. Càng nhiều khoá càng giảm nhiều.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {PRESET_COUNTS.map((count) => (

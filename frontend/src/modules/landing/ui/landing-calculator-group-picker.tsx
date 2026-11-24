@@ -9,9 +9,10 @@ export function LandingCalculatorGroupPicker({ calculator }: { readonly calculat
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[17px] font-extrabold text-[#1e293b]">Chọn khoá học chung</h3>
+          <h3 className="text-[17px] font-extrabold text-[#1e293b]">Chọn số người và khoá cả nhóm cùng học</h3>
           <p className="text-[13px] text-[#64748b]">
-            Cả nhóm học cùng một lớp. Mỗi người tự đóng học phí của mình và đều được giảm.
+            Nhóm từ {GROUP_SIZE_LIMITS.min} đến {GROUP_SIZE_LIMITS.max} người, học cùng một lớp. Học phí cả nhóm = học
+            phí khoá × số người, sau đó trừ ưu đãi.
           </p>
         </div>
         <GroupSizeStepper value={calculator.groupSize} onChange={calculator.onChangeGroupSize} />

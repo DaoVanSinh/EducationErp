@@ -1,6 +1,7 @@
 import { useLandingOverview } from "@/modules/landing/api/use-landing-overview";
 import { useConsultationForm, type ConsultPrefill } from "@/modules/landing/hooks/use-consultation-form";
 import { useLandingCatalogFilter } from "@/modules/landing/hooks/use-landing-catalog-filter";
+import { useQuickRegister } from "@/modules/landing/hooks/use-quick-register";
 import { useTuitionCalculator } from "@/modules/landing/hooks/use-tuition-calculator";
 import { appliedDiscountPercent, GROUP_SIZE_LIMITS } from "@/modules/landing/model/tuition-calculator-rules";
 import {
@@ -88,6 +89,7 @@ export function useLandingController() {
   );
   const calculator = useTuitionCalculator(overview.courses, overview.comboDiscountTiers);
   const consultationForm = useConsultationForm();
+  const quickRegister = useQuickRegister();
 
   const handleSelectTab = (tab: LandingTabId) => {
     setActiveTab(tab);
@@ -109,7 +111,13 @@ export function useLandingController() {
     el?.scrollIntoView({ behavior: "smooth" });
   };
 
+  /** Đã chọn gói/khoá/lớp cụ thể thì mở popup đăng ký nhanh tại chỗ; nút tư vấn chung thì cuộn xuống phiếu đầy đủ. */
   const handleConsultClick = (options?: ConsultPrefill) => {
+    if (options?.summary) {
+      catalogFilter.onCloseCourseDetail();
+      quickRegister.onOpen(options);
+      return;
+    }
     if (options) {
       consultationForm.onPrefill(options);
     }
@@ -134,6 +142,7 @@ export function useLandingController() {
     calculator,
     groupDiscountPercent: appliedDiscountPercent(GROUP_SIZE_LIMITS.min, overview.comboDiscountTiers),
     consultationForm,
+    quickRegister,
     onSelectTab: handleSelectTab,
     onScrollToSection: handleScrollToSection,
     onToggleMobileMenu: () => setIsMobileMenuOpen((prev) => !prev),

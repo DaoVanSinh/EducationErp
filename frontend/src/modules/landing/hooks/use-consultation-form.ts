@@ -1,12 +1,18 @@
 import { useSubmitConsultation } from "@/modules/landing/api/use-landing-overview";
+import type { ConsultSummary } from "@/modules/landing/model/consult-summary";
+import { contactErrors, hasContactErrors } from "@/modules/landing/model/consultation-rules";
 import type { ConsultationFormData } from "@/modules/landing/model/landing-schema";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 
-/** Điền sẵn form tư vấn từ nơi khách bấm: một lớp, một chi nhánh, hoặc gói đang xem ở công cụ dự toán. */
+/**
+ * Điền sẵn form tư vấn từ nơi khách bấm: một lớp, một chi nhánh, hoặc gói đang xem ở công cụ dự toán. Có `summary` thì
+ * mở popup đăng ký nhanh tại chỗ; không có thì cuộn xuống phiếu tư vấn đầy đủ.
+ */
 export interface ConsultPrefill {
   readonly courseId?: string;
   readonly branchId?: string;
   readonly notes?: string;
+  readonly summary?: ConsultSummary;
 }
 
 export interface ConsultationFormErrors {
@@ -23,26 +29,6 @@ const INITIAL_FORM: ConsultationFormData = {
   targetBranchId: "",
   notes: "",
 };
-
-function resolvePhoneError(phone: string): string | undefined {
-  if (phone.length === 0) {
-    return "Vui lòng nhập số điện thoại liên hệ";
-  }
-  if (!/^[0-9+ ]{9,13}$/.test(phone)) {
-    return "Số điện thoại gồm 9–13 chữ số";
-  }
-  return undefined;
-}
-
-function validateConsultation(data: ConsultationFormData): ConsultationFormErrors {
-  const fullName = data.fullName.trim();
-  const phone = data.phone.trim();
-
-  return {
-    fullName: fullName.length === 0 ? "Vui lòng nhập họ và tên của bạn" : undefined,
-    phone: resolvePhoneError(phone),
-  };
-}
 
 function toNullableTrimmed(value: string): string | null {
   const trimmed = value.trim();
@@ -76,8 +62,8 @@ export function useConsultationForm() {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const validation = validateConsultation(formData);
-    if (validation.fullName !== undefined || validation.phone !== undefined) {
+    const validation = contactErrors(formData.fullName, formData.phone);
+    if (hasContactErrors(validation)) {
       setErrors(validation);
       return;
     }
