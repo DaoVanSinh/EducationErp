@@ -1,6 +1,7 @@
+import type { ProfileAccountDialogProps } from "@/entities/account";
 import { Can, RequirePermission } from "@/entities/permission";
 import { ACCOUNTS_DIALOG, useAccountsPageController } from "@/modules/rbac/hooks/use-accounts-page-controller";
-import { ACCOUNT_COMMAND_COPY } from "@/modules/rbac/model/account-rules";
+import { ACCOUNT_COMMAND_COPY, type ProfileRoleCode } from "@/modules/rbac/model/account-rules";
 import { AccountsFilterBar } from "@/modules/rbac/ui/accounts-filter-bar";
 import { AccountsTable } from "@/modules/rbac/ui/accounts-table";
 import { ChangeRoleDialog } from "@/modules/rbac/ui/change-role-dialog";
@@ -16,8 +17,16 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Plus, Users } from "lucide-react";
+import type { ComponentType } from "react";
 
-export function AccountsPage() {
+/** Hộp tạo giáo viên / học viên do tầng app truyền vào: module rbac không import thẳng module khác. */
+export type ProfileAccountDialogs = Readonly<Record<ProfileRoleCode, ComponentType<ProfileAccountDialogProps>>>;
+
+export interface AccountsPageProps {
+  readonly profileDialogs?: ProfileAccountDialogs;
+}
+
+export function AccountsPage({ profileDialogs }: AccountsPageProps) {
   const controller = useAccountsPageController();
   const { accounts, selected, pendingCommand } = controller;
 
@@ -81,7 +90,22 @@ export function AccountsPage() {
           ) : null}
         </GlassPanel>
 
-        <CreateAccountDialog open={controller.createAccountDialogOpen} onClose={controller.closeCreateAccountDialog} />
+        {/* Chỉ gắn khi có quyền: hộp tự tải danh mục vai trò, người không có quyền sẽ nhận 403 vô ích. */}
+        <Can {...ACCESS_RULE.createAccount}>
+          <CreateAccountDialog
+            open={controller.createAccountDialogOpen}
+            onClose={controller.closeCreateAccountDialog}
+            onPickProfileRole={profileDialogs === undefined ? undefined : controller.pickProfileRole}
+          />
+        </Can>
+        {controller.profileDialog === null || profileDialogs === undefined ? null : (
+          <ProfileDialog
+            dialogs={profileDialogs}
+            roleCode={controller.profileDialog.roleCode}
+            initial={controller.profileDialog.draft}
+            onClose={controller.closeProfileDialog}
+          />
+        )}
 
         {/* Hộp thoại được dựng lại theo từng tài khoản (key), để form bên trong không giữ lựa chọn cũ. */}
         {selected === null ? null : (
@@ -117,4 +141,19 @@ export function AccountsPage() {
       </div>
     </RequirePermission>
   );
+}
+
+function ProfileDialog({
+  dialogs,
+  roleCode,
+  initial,
+  onClose,
+}: {
+  readonly dialogs: ProfileAccountDialogs;
+  readonly roleCode: ProfileRoleCode;
+  readonly initial: ProfileAccountDialogProps["initial"];
+  readonly onClose: () => void;
+}) {
+  const Dialog = dialogs[roleCode];
+  return <Dialog open initial={initial} onClose={onClose} />;
 }

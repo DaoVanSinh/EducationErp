@@ -1,4 +1,4 @@
-import { useSession } from "@/entities/account";
+import { useSession, type AccountDraft } from "@/entities/account";
 import { usePermissions } from "@/entities/permission";
 import { useRbacCatalog } from "@/entities/rbac-catalog";
 import { useCreateTeacher } from "@/modules/teachers/api/use-teachers-mutations";
@@ -21,7 +21,13 @@ const EMPTY_VALUES: z.input<typeof createTeacherFormSchema> = {
  * Tạo giáo viên một bước. Admin gốc chọn chi nhánh chủ quản từ danh mục; admin chi nhánh không đọc được danh mục đó,
  * giáo viên luôn thuộc chi nhánh của họ (backend chặn chi nhánh khác). Mirror form mở lớp.
  */
-export function useCreateTeacherController({ onClose }: { readonly onClose: () => void }) {
+export function useCreateTeacherController({
+  onClose,
+  initial,
+}: {
+  readonly onClose: () => void;
+  readonly initial?: AccountDraft;
+}) {
   const createTeacher = useCreateTeacher();
   const permissions = usePermissions();
   const canChooseBranch = permissions.allows(ACCESS_RULE.readRole);
@@ -30,7 +36,12 @@ export function useCreateTeacherController({ onClose }: { readonly onClose: () =
 
   const form = useZodForm({
     schema: createTeacherFormSchema,
-    initialValues: { ...EMPTY_VALUES, homeBranchId: canChooseBranch ? "" : (session.data?.branchId ?? "") },
+    initialValues: {
+      ...EMPTY_VALUES,
+      email: initial?.email ?? "",
+      fullName: initial?.fullName ?? "",
+      homeBranchId: canChooseBranch ? (initial?.homeBranchId ?? "") : (session.data?.branchId ?? ""),
+    },
     onSubmit: async (values) => {
       await createTeacher.mutateAsync(values);
       form.reset();

@@ -12,6 +12,21 @@ export function isStaffRole(roleCode: string): boolean {
   return !ROLES_OUTSIDE_STAFF_FLOW.includes(roleCode);
 }
 
+/**
+ * Vai trò chọn được khi tạo tài khoản mới: vai trò nhân viên trừ "Đã nghỉ việc" - vai trò đó chỉ gán qua Đổi vai trò
+ * khi nhân viên nghỉ. Khớp kiểm tra của CreateAccount ở backend.
+ */
+export function isCreatableStaffRole(roleCode: string): boolean {
+  return isStaffRole(roleCode) && roleCode !== ROLE_CODE.formerStaff;
+}
+
+/** Vai trò có hồ sơ riêng: chọn ở hộp "Tạo tài khoản" thì chuyển sang hộp tạo giáo viên / học viên. */
+export type ProfileRoleCode = typeof ROLE_CODE.teacher | typeof ROLE_CODE.student;
+
+export function isProfileRole(roleCode: string): roleCode is ProfileRoleCode {
+  return roleCode === ROLE_CODE.teacher || roleCode === ROLE_CODE.student;
+}
+
 /** Bộ lọc vai trò khi người dùng không đọc được danh mục vai trò (admin chi nhánh). */
 export const FALLBACK_ROLE_FILTER_OPTIONS: readonly { readonly code: string; readonly name: string }[] = [
   { code: ROLE_CODE.teacher, name: "Giáo viên" },

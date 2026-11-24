@@ -1,3 +1,4 @@
+import type { AccountDraft } from "@/entities/account";
 import { useCreateTeacherController } from "@/modules/teachers/hooks/use-create-teacher-controller";
 import { toPayFieldSetter } from "@/modules/teachers/model/teachers-forms";
 import { TeacherPayFields } from "@/modules/teachers/ui/teacher-pay-fields";
@@ -11,11 +12,13 @@ import { GlassSelect } from "@/shared/ui/glass-select";
 export interface CreateTeacherDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  /** Điền sẵn email, họ tên, chi nhánh khi mở từ hộp "Tạo tài khoản". */
+  readonly initial?: AccountDraft;
 }
 
 /** Tạo giáo viên MỘT bước: tài khoản đăng nhập, hồ sơ và điều khoản lương cùng lúc. */
-export function CreateTeacherDialog({ open, onClose }: CreateTeacherDialogProps) {
-  const controller = useCreateTeacherController({ onClose });
+export function CreateTeacherDialog({ open, onClose, initial }: CreateTeacherDialogProps) {
+  const controller = useCreateTeacherController({ onClose, initial });
   const { values, fieldErrors, setValue } = controller;
 
   return (

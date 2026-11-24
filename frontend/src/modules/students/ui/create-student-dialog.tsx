@@ -1,3 +1,4 @@
+import type { AccountDraft } from "@/entities/account";
 import { useCreateStudentController } from "@/modules/students/hooks/use-create-student-controller";
 import { ErrorNotice } from "@/shared/ui/error-notice";
 import { FormField } from "@/shared/ui/form-field";
@@ -9,11 +10,13 @@ import { GlassSelect } from "@/shared/ui/glass-select";
 export interface CreateStudentDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  /** Điền sẵn email, họ tên, chi nhánh khi mở từ hộp "Tạo tài khoản". */
+  readonly initial?: AccountDraft;
 }
 
 /** Tạo học viên MỘT bước: tài khoản đăng nhập (email mời + mật khẩu tạm) và hồ sơ học viên cùng lúc. */
-export function CreateStudentDialog({ open, onClose }: CreateStudentDialogProps) {
-  const controller = useCreateStudentController({ onClose });
+export function CreateStudentDialog({ open, onClose, initial }: CreateStudentDialogProps) {
+  const controller = useCreateStudentController({ onClose, initial });
   const { values, fieldErrors, setValue } = controller;
 
   return (

@@ -128,8 +128,9 @@ class StudentAdminControllerIT {
                 .contains("student-one-step@eduerp.local", "Giới thiệu");
     }
 
+    /** Màn Tài khoản chỉ tạo nhân viên: học viên phải qua màn Học viên để có đủ hồ sơ. */
     @Test
-    void creatingAStudentRoleAccountOnTheAccountsScreenAlsoCreatesTheProfile() throws Exception {
+    void theAccountsScreenRefusesTheStudentRole() throws Exception {
         var admin = signIn("student-profile-admin-2@eduerp.local", AccessConstants.RoleCodes.ADMIN);
         var request = new CreateAccountRequest("student-via-accounts@eduerp.local", "Học viên B", null,
                 access.roleIdOf(AccessConstants.RoleCodes.STUDENT));
@@ -139,9 +140,8 @@ class StudentAdminControllerIT {
                         .content(objectMapper.writeValueAsString(request)))
                 .andReturn();
 
-        assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        var accountId = objectMapper.readValue(result.getResponse().getContentAsString(), UUID.class);
-        assertThat(students.findProfileByAccountId(accountId)).isPresent();
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(accounts.findByTypedEmail("student-via-accounts@eduerp.local")).isEmpty();
     }
 
     @Test

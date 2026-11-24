@@ -1,11 +1,23 @@
 import { useRbacCatalog } from "@/entities/rbac-catalog";
 import { useCreateAccount } from "@/modules/rbac/api/use-rbac-mutations";
-import { isStaffRole } from "@/modules/rbac/model/account-rules";
+import type { AccountDraft } from "@/entities/account";
+import { isCreatableStaffRole, isProfileRole, type ProfileRoleCode } from "@/modules/rbac/model/account-rules";
 import { createAccountFormSchema } from "@/modules/rbac/model/rbac-forms";
 import { useZodForm } from "@/shared/lib/use-zod-form";
 
-export function useCreateAccountController({ onClose }: { readonly onClose: () => void }) {
+/**
+ * Tạo tài khoản ở màn Tài khoản. Nhân viên (quản trị chi nhánh, vai trò tự tạo) tạo ngay tại đây. Có
+ * `onPickProfileRole` thì danh sách có thêm Giáo viên, Học viên: chọn vai trò đó là chuyển sang hộp tạo hồ sơ riêng.
+ */
+export function useCreateAccountController({
+  onClose,
+  onPickProfileRole,
+}: {
+  readonly onClose: () => void;
+  readonly onPickProfileRole?: (roleCode: ProfileRoleCode, draft: AccountDraft) => void;
+}) {
   const catalog = useRbacCatalog();
+  const catalogRoles = catalog.data?.roles ?? [];
   const createAccount = useCreateAccount();
 
   const form = useZodForm({
@@ -29,8 +41,20 @@ export function useCreateAccountController({ onClose }: { readonly onClose: () =
     submitError: form.submitError,
     isSubmitting: form.isSubmitting,
     branches: catalog.data?.branches ?? [],
-    roles: (catalog.data?.roles ?? []).filter((role) => isStaffRole(role.code)),
+    roles: catalogRoles.filter(
+      (role) => isCreatableStaffRole(role.code) || (onPickProfileRole !== undefined && isProfileRole(role.code)),
+    ),
     handleSubmit: form.handleSubmit,
     setValue: form.setValue,
+    onRoleChange: (roleId: string) => {
+      const role = catalogRoles.find((item) => item.id === roleId);
+      if (role !== undefined && isProfileRole(role.code) && onPickProfileRole !== undefined) {
+        const { email, fullName, homeBranchId } = form.values;
+        form.reset();
+        onPickProfileRole(role.code, { email, fullName, homeBranchId });
+        return;
+      }
+      form.setValue("roleId", roleId);
+    },
   };
 }

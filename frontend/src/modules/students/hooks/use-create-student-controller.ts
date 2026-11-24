@@ -1,4 +1,4 @@
-import { useSession } from "@/entities/account";
+import { useSession, type AccountDraft } from "@/entities/account";
 import { usePermissions } from "@/entities/permission";
 import { useRbacCatalog } from "@/entities/rbac-catalog";
 import { useCreateStudent } from "@/modules/students/api/use-students-mutations";
@@ -20,7 +20,13 @@ const EMPTY_VALUES = {
  * có quyền theo chi nhánh thì học viên luôn thuộc chi nhánh của chính họ - backend ép như vậy, ở đây chỉ hiển
  * thị đúng điều đó thay vì một ô chọn vô nghĩa.
  */
-export function useCreateStudentController({ onClose }: { readonly onClose: () => void }) {
+export function useCreateStudentController({
+  onClose,
+  initial,
+}: {
+  readonly onClose: () => void;
+  readonly initial?: AccountDraft;
+}) {
   const createStudent = useCreateStudent();
   const permissions = usePermissions();
   const canChooseBranch = permissions.allows(ACCESS_RULE.readRole);
@@ -29,7 +35,7 @@ export function useCreateStudentController({ onClose }: { readonly onClose: () =
 
   const form = useZodForm({
     schema: createStudentFormSchema,
-    initialValues: EMPTY_VALUES,
+    initialValues: { ...EMPTY_VALUES, ...initial },
     onSubmit: async (values) => {
       await createStudent.mutateAsync(values);
       form.reset();

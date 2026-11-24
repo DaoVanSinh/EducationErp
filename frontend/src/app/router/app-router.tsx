@@ -31,7 +31,9 @@ const ProfilePage = lazy(() =>
 const McpConnectorPage = lazy(() =>
   import("@/modules/mcp-connector").then((module) => ({ default: module.McpConnectorPage })),
 );
-const AccountsPage = lazy(() => import("@/modules/rbac").then((module) => ({ default: module.AccountsPage })));
+const AccountsPage = lazy(() =>
+  import("@/app/router/accounts-route").then((module) => ({ default: module.AccountsRoute })),
+);
 const RolesPage = lazy(() => import("@/modules/rbac").then((module) => ({ default: module.RolesPage })));
 const BranchesPage = lazy(() =>
   import("@/modules/organization").then((module) => ({ default: module.BranchesPage })),

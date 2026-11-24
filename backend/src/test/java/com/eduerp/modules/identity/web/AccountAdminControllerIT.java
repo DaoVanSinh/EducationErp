@@ -20,6 +20,7 @@ import com.redis.testcontainers.RedisContainer;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,11 +99,39 @@ class AccountAdminControllerIT {
         return result.getResponse().getCookie("access_token");
     }
 
+    private UUID newBranch() {
+        var code = "T" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        return branches.save(new Branch(code, "Chi nhánh " + code, null)).getId();
+    }
+
+    /** Giáo viên, học viên có màn tạo riêng; chỉ một admin gốc; Đã nghỉ việc không phải người mới. */
+    @Test
+    void refusesRolesThatHaveTheirOwnCreationFlowAndABranchAdminWithoutBranch() throws Exception {
+        var admin = signIn("account-admin-own-flow@eduerp.local", AccessConstants.RoleCodes.ADMIN);
+        var ownFlow = List.of(AccessConstants.RoleCodes.ADMIN, AccessConstants.RoleCodes.TEACHER,
+                AccessConstants.RoleCodes.STUDENT, AccessConstants.RoleCodes.FORMER_STAFF);
+        for (var roleCode : ownFlow) {
+            var request = new CreateAccountRequest("own-flow-" + roleCode.toLowerCase() + "@eduerp.local", "X",
+                    newBranch(), access.roleIdOf(roleCode));
+            var result = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                    .andReturn();
+            assertThat(result.getResponse().getStatus()).as(roleCode).isEqualTo(400);
+        }
+        var noBranch = new CreateAccountRequest("branch-admin-no-branch@eduerp.local", "Y", null,
+                access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN));
+        var result = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(noBranch)))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(accounts.findByTypedEmail("branch-admin-no-branch@eduerp.local")).isEmpty();
+    }
+
     @Test
     void createsAnAccountAndSendsInvite() throws Exception {
         var admin = signIn("account-admin@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var request = new CreateAccountRequest("new-teacher@eduerp.local", "Cô Lan", null,
-                access.roleIdOf(AccessConstants.RoleCodes.FORMER_STAFF));
+        var request = new CreateAccountRequest("new-teacher@eduerp.local", "Cô Lan", newBranch(),
+                access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN));
 
         var result = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -135,8 +164,8 @@ class AccountAdminControllerIT {
     @Test
     void rejectsADuplicateEmail() throws Exception {
         var admin = signIn("account-admin-2@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var request = new CreateAccountRequest("account-admin-2@eduerp.local", "Trùng email", null,
-                access.roleIdOf(AccessConstants.RoleCodes.FORMER_STAFF));
+        var request = new CreateAccountRequest("account-admin-2@eduerp.local", "Trùng email", newBranch(),
+                access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN));
 
         var result = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -152,8 +181,8 @@ class AccountAdminControllerIT {
         var created = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new CreateAccountRequest("resend-target@eduerp.local", "Thầy X", null,
-                                        access.roleIdOf(AccessConstants.RoleCodes.FORMER_STAFF)))))
+                                new CreateAccountRequest("resend-target@eduerp.local", "Thầy X", newBranch(),
+                                        access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN)))))
                 .andReturn();
         var accountId = objectMapper.readValue(created.getResponse().getContentAsString(), UUID.class);
 
@@ -177,8 +206,8 @@ class AccountAdminControllerIT {
         var created = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new CreateAccountRequest("revoke-target@eduerp.local", "Thầy Y", null,
-                                        access.roleIdOf(AccessConstants.RoleCodes.FORMER_STAFF)))))
+                                new CreateAccountRequest("revoke-target@eduerp.local", "Thầy Y", newBranch(),
+                                        access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN)))))
                 .andReturn();
         var accountId = objectMapper.readValue(created.getResponse().getContentAsString(), UUID.class);
 
@@ -213,8 +242,8 @@ class AccountAdminControllerIT {
         var created = mockMvc.perform(post("/api/rbac/accounts").cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new CreateAccountRequest("audited@eduerp.local", "Có audit", null,
-                                        access.roleIdOf(AccessConstants.RoleCodes.FORMER_STAFF)))))
+                                new CreateAccountRequest("audited@eduerp.local", "Có audit", newBranch(),
+                                        access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN)))))
                 .andReturn();
         var accountId = objectMapper.readValue(created.getResponse().getContentAsString(), UUID.class);
 

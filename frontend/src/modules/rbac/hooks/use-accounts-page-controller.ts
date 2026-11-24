@@ -1,9 +1,9 @@
-import { useAccounts, useSession, type AccountSummary } from "@/entities/account";
+import { useAccounts, useSession, type AccountDraft, type AccountSummary } from "@/entities/account";
 import { useSelectedBranch } from "@/entities/branch";
 import { usePermissions } from "@/entities/permission";
 import { useRbacCatalog } from "@/entities/rbac-catalog";
 import { useAccountCommand, type AccountCommand } from "@/modules/rbac/api/use-rbac-mutations";
-import { FALLBACK_ROLE_FILTER_OPTIONS } from "@/modules/rbac/model/account-rules";
+import { FALLBACK_ROLE_FILTER_OPTIONS, type ProfileRoleCode } from "@/modules/rbac/model/account-rules";
 import { ACCESS_RULE } from "@/shared/constants/permissions";
 import { DEFAULT_PAGE_SIZE, SEARCH_DEBOUNCE_MS } from "@/shared/constants/query-config";
 import { useDebouncedValue } from "@/shared/lib/use-debounced-value";
@@ -17,6 +17,11 @@ export const ACCOUNTS_DIALOG = {
 
 export type AccountsDialogKind = (typeof ACCOUNTS_DIALOG)[keyof typeof ACCOUNTS_DIALOG];
 
+export interface PendingProfileAccount {
+  readonly roleCode: ProfileRoleCode;
+  readonly draft: AccountDraft;
+}
+
 export interface PendingCommand {
   readonly account: AccountSummary;
   readonly command: AccountCommand;
@@ -28,6 +33,7 @@ export function useAccountsPageController() {
   const [selected, setSelected] = useState<AccountSummary | null>(null);
   const [pendingCommand, setPendingCommand] = useState<PendingCommand | null>(null);
   const [createAccountDialogOpen, setCreateAccountDialogOpen] = useState(false);
+  const [profileDialog, setProfileDialog] = useState<PendingProfileAccount | null>(null);
   const [roleCode, setRoleCode] = useState("");
   const [status, setStatus] = useState("");
   const [queryInput, setQueryInput] = useState("");
@@ -93,6 +99,13 @@ export function useAccountsPageController() {
     createAccountDialogOpen,
     openCreateAccountDialog: () => setCreateAccountDialogOpen(true),
     closeCreateAccountDialog: () => setCreateAccountDialogOpen(false),
+    profileDialog,
+    /** Chọn Giáo viên / Học viên ở hộp "Tạo tài khoản": đóng hộp đó, mở hộp tạo hồ sơ với thông tin đã gõ. */
+    pickProfileRole: (roleCode: ProfileRoleCode, draft: AccountDraft) => {
+      setCreateAccountDialogOpen(false);
+      setProfileDialog({ roleCode, draft });
+    },
+    closeProfileDialog: () => setProfileDialog(null),
     pendingCommand,
     requestCommand,
     confirmCommand,

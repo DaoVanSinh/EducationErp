@@ -14,5 +14,6 @@ export {
   type ProfileUpdatePayload,
   type Session,
 } from "@/entities/account/model/account-schema";
+export type { AccountDraft, ProfileAccountDialogProps } from "@/entities/account/model/account-draft";
 export { AccountStatusBadge } from "@/entities/account/ui/account-status-badge";
 export { UserAvatar } from "@/entities/account/ui/user-avatar";

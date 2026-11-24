@@ -1,4 +1,6 @@
+import type { AccountDraft } from "@/entities/account";
 import { useCreateAccountController } from "@/modules/rbac/hooks/use-create-account-controller";
+import type { ProfileRoleCode } from "@/modules/rbac/model/account-rules";
 import { ErrorNotice } from "@/shared/ui/error-notice";
 import { FormField } from "@/shared/ui/form-field";
 import { GlassButton } from "@/shared/ui/glass-button";
@@ -9,18 +11,20 @@ import { GlassSelect } from "@/shared/ui/glass-select";
 export interface CreateAccountDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  /** Có thì danh sách vai trò thêm Giáo viên, Học viên; chọn là chuyển sang hộp tạo hồ sơ tương ứng. */
+  readonly onPickProfileRole?: (roleCode: ProfileRoleCode, draft: AccountDraft) => void;
 }
 
-export function CreateAccountDialog({ open, onClose }: CreateAccountDialogProps) {
-  const { values, fieldErrors, submitError, isSubmitting, branches, roles, handleSubmit, setValue } =
-    useCreateAccountController({ onClose });
+export function CreateAccountDialog({ open, onClose, onPickProfileRole }: CreateAccountDialogProps) {
+  const { values, fieldErrors, submitError, isSubmitting, branches, roles, handleSubmit, setValue, onRoleChange } =
+    useCreateAccountController({ onClose, onPickProfileRole });
 
   return (
     <GlassModal
       open={open}
       onClose={onClose}
       title="Tạo tài khoản"
-      description="Tài khoản nhân viên. Giáo viên và học viên được tạo ở màn của họ để nhập đủ hồ sơ. Hệ thống gửi email kèm mật khẩu tạm, hiệu lực 7 ngày."
+      description="Chọn vai trò Giáo viên hoặc Học viên thì chuyển sang form nhập thêm hồ sơ (môn dạy và lương, hoặc hồ sơ học viên). Hệ thống chỉ có một admin gốc. Email mời kèm mật khẩu tạm, hiệu lực 7 ngày."
     >
       <form id="create-account-form" onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         {submitError ? <ErrorNotice error={submitError} /> : null}
@@ -50,7 +54,7 @@ export function CreateAccountDialog({ open, onClose }: CreateAccountDialogProps)
             id="create-account-role"
             value={values.roleId}
             invalid={fieldErrors.roleId !== undefined}
-            onChange={(event) => setValue("roleId", event.target.value)}
+            onChange={(event) => onRoleChange(event.target.value)}
           >
             <option value="">-- Chọn vai trò --</option>
             {roles.map((role) => (
