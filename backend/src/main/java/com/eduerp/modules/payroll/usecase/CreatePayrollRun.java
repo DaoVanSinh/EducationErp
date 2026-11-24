@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Tạo kỳ lương nháp và sinh phiếu cho mọi giáo viên có gì để trả trong tháng. Tháng đang diễn ra vẫn tạo được để
- * xem trước, nhưng chỉ gửi duyệt được sau khi tháng kết thúc ({@code SubmitPayrollRunForApproval}).
+ * xem trước, nhưng chỉ chốt được sau khi tháng kết thúc ({@code FinalizePayrollRun}).
  */
 @Service
 public class CreatePayrollRun {

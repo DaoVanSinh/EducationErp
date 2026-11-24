@@ -149,8 +149,8 @@ _CORE_ENDPOINTS: tuple[EndpointSpec, ...] = (
         summary=(
             "Tạo giáo viên mới kèm tài khoản và mức lương; hệ thống gửi email mời tới địa chỉ email. "
             "Giáo viên chỉ dạy lớp thuộc chi nhánh chủ quản homeBranchId. "
-            "payTerms gồm payType (MONTHLY hoặc HOURLY), workStartDate, monthlySalary hoặc hourlyRate, "
-            "probationEndDate, dependentCount, allowances."
+            "payTerms gồm monthlySalary (lương tháng, bắt buộc), workStartDate, probationEndDate, dependentCount. "
+            "Mọi giáo viên hưởng lương tháng; không có phụ cấp cố định, khoản thêm nhập vào thưởng/điều chỉnh của phiếu lương."
         ),
         body_fields=("email", "fullName", "homeBranchId", "subjects", "phone", "bio", "payTerms"),
     ),

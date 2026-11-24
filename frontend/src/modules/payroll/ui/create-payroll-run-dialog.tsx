@@ -26,7 +26,7 @@ export function CreatePayrollRunDialog({ open, onClose }: CreatePayrollRunDialog
         <FormField
           label="Tháng"
           htmlFor="payroll-run-period"
-          hint="Tháng đang diễn ra có thể tạo để xem trước, nhưng chỉ gửi duyệt được sau khi hết tháng."
+          hint="Tháng đang diễn ra có thể tạo để xem trước, nhưng chỉ chốt được sau khi hết tháng."
           error={form.fieldErrors.period}
         >
           <GlassInput

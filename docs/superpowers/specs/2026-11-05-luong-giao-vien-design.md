@@ -1,5 +1,13 @@
 # Lương giáo viên: bỏ hợp đồng lao động, làm rõ kỳ lương và công thức
 
+> **Cập nhật 2026-11-18:** bỏ phụ cấp cố định (khoản thêm nhập vào Thưởng/điều chỉnh), kỳ lương rút còn 3 bước
+> Tạo → Chốt → Trả (bỏ Gửi duyệt và Từ chối). Công thức BHXH, thuế, thử việc, người phụ thuộc giữ nguyên.
+> Migration `V41__simplify_payroll_finalize_and_drop_allowances.sql`.
+>
+> **Cập nhật 2026-11-18 (2):** bỏ hẳn trả lương theo giờ. Mọi giáo viên hưởng **lương tháng cố định** theo công thức
+> mục 5; phụ cấp bằng 0. Buổi dạy từ điểm danh chỉ ghi lên phiếu để đối chiếu. Giáo viên đang trả theo giờ chuyển về
+> "chưa thiết lập lương" để admin nhập lương tháng. Migration `V42__monthly_salary_only.sql`.
+
 Thay thế các mục về hợp đồng, kỳ lương và tính lương của
 `2026-10-03-phan-he-2-6-nhan-su-luong-giao-vien-design.md`.
 
@@ -39,17 +47,14 @@ Dữ liệu hiện có khi viết spec:
 | Chi nhánh chủ quản | Có | Lọc danh sách theo chi nhánh, phạm vi quyền |
 | Môn dạy | Có, ít nhất 1 | Gợi ý phân công lớp, trang giới thiệu |
 | Số điện thoại, giới thiệu | Không | Liên hệ, trang giới thiệu |
-| Hình thức trả lương | Có | Chọn công thức ở mục 5 |
 | Ngày bắt đầu làm việc | Có | Mốc tính lương theo ngày |
-| Lương tháng | Có nếu trả theo tháng | Công thức A |
-| Hết thử việc | Không, chỉ trả theo tháng | Ngày thử việc hưởng 85% |
-| Số người phụ thuộc | Không, chỉ trả theo tháng | Giảm trừ gia cảnh khi tính thuế |
-| Phụ cấp cố định | Không, chỉ trả theo tháng | Cộng vào thu nhập, tính theo ngày làm |
-| Đơn giá một giờ | Có nếu trả theo giờ | Công thức B |
+| Lương tháng | Có | Công thức mục 5 |
+| Hết thử việc | Không | Ngày thử việc hưởng 85% |
+| Số người phụ thuộc | Không | Giảm trừ gia cảnh khi tính thuế |
 
 Điều khoản lương không nằm trong `TeacherProfileResponse`, vì quyền đọc giáo viên rộng hơn quyền xem lương. Chúng đi qua
 API riêng `GET`/`PUT /api/teachers/profiles/{id}/pay`, gác bằng `READ_PAYROLL`/`UPDATE_PAYROLL`. Riêng lúc tạo giáo viên,
-quyền `CREATE_TEACHER` đủ để nhập mức lương khởi điểm, vì con số vẫn phải qua bước duyệt kỳ lương mới có hiệu lực.
+quyền `CREATE_TEACHER` đủ để nhập mức lương khởi điểm, vì con số vẫn phải qua bước chốt kỳ lương mới có hiệu lực.
 
 Tài khoản được cấp vai trò có quyền giảng dạy mà không đi qua form trên (`TeacherRoleParticipant`) sẽ có hồ sơ chưa thiết
 lập lương. Danh sách và trang kỳ lương cảnh báo những người này.
@@ -58,25 +63,27 @@ lập lương. Danh sách và trang kỳ lương cảnh báo những người n�
 
 Một kỳ là trọn một tháng dương lịch, từ ngày 1 đến ngày cuối tháng. Mỗi tháng có đúng một kỳ.
 
-| Trạng thái | Ai làm | Điều kiện | Sửa được gì |
-|---|---|---|---|
-| Nháp | Kế toán tạo, cần `PAYROLL:CREATE` | Tháng không ở tương lai, chưa có kỳ cùng tháng | Thưởng/điều chỉnh, ghi chú, tính lại |
-| Chờ duyệt | Kế toán gửi, cần `PAYROLL:UPDATE` | Tháng đã kết thúc, có ít nhất một phiếu, không còn giáo viên có buổi dạy mà chưa thiết lập lương | Không |
-| Đã duyệt | Chủ trung tâm duyệt, cần `PAYROLL:APPROVE` | Đang chờ duyệt | Không, số liệu được khoá |
+Ba bước, hiện thành thanh tiến trình trên trang kỳ lương:
 
-Từ chối đưa kỳ về Nháp kèm lý do, lý do hiện trên trang chi tiết và tự xoá khi gửi duyệt lại.
+| Bước | Ai làm | Điều kiện | Kết quả |
+|---|---|---|---|
+| 1. Tạo và kiểm tra (Nháp) | Kế toán, cần `PAYROLL:CREATE`, sửa phiếu cần `PAYROLL:UPDATE` | Tháng không ở tương lai, chưa có kỳ cùng tháng | Sửa Thưởng/điều chỉnh, ghi chú, Tính lại |
+| 2. Chốt kỳ (Đã chốt) | Người có `PAYROLL:APPROVE`, có hộp xác nhận | Tháng đã kết thúc, có ít nhất một phiếu, không còn giáo viên có buổi dạy mà chưa thiết lập lương | Tính lại lần cuối rồi khoá; giáo viên thấy phiếu |
+| 3. Chi trả | Từng chi nhánh | Kỳ đã chốt | Đánh dấu đã trả từng phiếu |
+
+Trạng thái lưu trong DB là `DRAFT` và `APPROVED` (chốt kỳ chính là phê duyệt bảng lương, nên giữ quyền `PAYROLL:APPROVE`
+và nhật ký `PAYROLL_RUN_APPROVE`). Không còn bước Từ chối: còn Nháp thì sửa trực tiếp, đã chốt thì bù ở kỳ sau.
 
 Quy tắc số liệu:
 
-- Phiếu là **ảnh chụp**: đơn giá, số giờ, số người phụ thuộc được lưu trên phiếu. Đổi lương giáo viên về sau không làm đổi kỳ đã duyệt.
-- Khi còn Nháp, **Tính lại** đọc lại điều khoản lương và điểm danh. Gửi duyệt luôn tự tính lại, nên kỳ chờ duyệt không dùng số cũ. Thưởng/điều chỉnh được giữ nguyên.
-- Giáo viên chỉ thấy phiếu của kỳ **Đã duyệt**.
-- Sai sót sau khi duyệt được bù bằng Thưởng/điều chỉnh ở kỳ sau.
+- Phiếu là **ảnh chụp**: lương tháng, số ngày làm, số người phụ thuộc được lưu trên phiếu. Đổi lương giáo viên về sau không làm đổi kỳ đã chốt.
+- Khi còn Nháp, **Tính lại** đọc lại điều khoản lương và điểm danh. Chốt kỳ luôn tự tính lại, nên số được chốt không bao giờ là số cũ. Thưởng/điều chỉnh được giữ nguyên.
+- Giáo viên chỉ thấy phiếu của kỳ **Đã chốt**.
+- Sai sót sau khi chốt được bù bằng Thưởng/điều chỉnh ở kỳ sau.
 
 Ai có phiếu trong kỳ:
 
-- Trả theo tháng: có ít nhất một ngày làm việc trong kỳ.
-- Trả theo giờ: có ít nhất một buổi đã điểm danh trong kỳ, kể cả khi hồ sơ đã ngừng hoạt động.
+- Có lương tháng và có ít nhất một ngày làm việc trong kỳ.
 - Khoá tài khoản đăng nhập không ảnh hưởng lương. Hồ sơ ngừng hoạt động thì ngày đó là ngày làm việc cuối.
 
 ## 5. Công thức
@@ -86,46 +93,31 @@ D  = số ngày của tháng
 N  = số ngày làm việc trong kỳ (từ ngày bắt đầu hoặc ngày 1, tới ngày nghỉ hoặc cuối tháng)
 Nt = số ngày trong N còn thử việc
 
-A. Trả theo tháng
-   Lương chính = Lương tháng / D x ((N - Nt) + 85% x Nt)
-   Phụ cấp     = Tổng phụ cấp x N / D
-
-B. Trả theo giờ
-   Giờ dạy     = tổng thời lượng các buổi đã điểm danh trong kỳ, làm tròn 2 chữ số
-   Lương chính = Giờ dạy x Đơn giá
-   Phụ cấp     = 0
-
-Chung
-   Thu nhập    = Lương chính + Phụ cấp + Thưởng/điều chỉnh
-   BHXH NLĐ    = 10,5% x min(Lương chính, 50.600.000)  (chỉ A)
-   BHXH DN     = 21,5% x min(Lương chính, 50.600.000)  (chỉ A, chi phí trung tâm, không trừ vào lương)
-   Thuế A      = Biểu lũy tiến x (Thu nhập - BHXH NLĐ - 15.500.000 - 6.200.000 x Số người phụ thuộc), phần âm tính 0
-   Thuế B      = 10% x Thu nhập nếu Thu nhập >= 5.000.000, ngược lại 0
-   Thực nhận   = Thu nhập - BHXH NLĐ - Thuế
+Lương chính = Lương tháng / D x ((N - Nt) + 85% x Nt)
+Phụ cấp     = 0
+Thu nhập    = Lương chính + Thưởng/điều chỉnh
+BHXH NLĐ    = 10,5% x min(Lương chính, 50.600.000)
+BHXH DN     = 21,5% x min(Lương chính, 50.600.000)  (chi phí trung tâm, không trừ vào lương)
+Thuế        = Biểu lũy tiến x (Thu nhập - BHXH NLĐ - 15.500.000 - 6.200.000 x Số người phụ thuộc), phần âm tính 0
+Thực nhận   = Thu nhập - BHXH NLĐ - Thuế
 ```
 
 Biểu lũy tiến theo tháng: đến 10 triệu 5%, trên 10 đến 30 triệu 10%, trên 30 đến 60 triệu 20%, trên 60 đến 100 triệu 30%,
 trên 100 triệu 35%. Mọi khoản tiền làm tròn tới đồng.
 
-Thời lượng một buổi: tổng các ca của lớp trong đúng thứ của ngày đó. Buổi học bù vào ngày không có ca thì lấy ca dài nhất
+Số buổi và giờ dạy trên phiếu lấy từ điểm danh, chỉ để đối chiếu, không đi vào tiền lương. Thời lượng một buổi: tổng các ca của lớp trong đúng thứ của ngày đó. Buổi học bù vào ngày không có ca thì lấy ca dài nhất
 của lớp. Thời lượng và giáo viên được chụp vào `attendance_sessions` lúc điểm danh, nên đổi lịch hoặc đổi giáo viên về sau
 không làm đổi buổi đã dạy. Một buổi được tính khi đã có điểm danh, kể cả khi học viên vắng hết, vì giáo viên vẫn đến lớp.
 
 ### Ví dụ
 
-Trả theo tháng, 15.000.000 đ, 2 phụ cấp tổng 1.130.000 đ, 1 người phụ thuộc, tháng 30 ngày, làm đủ:
+Trả theo tháng, 15.000.000 đ, 1 người phụ thuộc, tháng 30 ngày, làm đủ:
 
 ```text
-Lương chính 15.000.000 + Phụ cấp 1.130.000 = Thu nhập 16.130.000
+Lương chính 15.000.000 = Thu nhập 15.000.000
 BHXH NLĐ    15.000.000 x 10,5% = 1.575.000
-Tính thuế   16.130.000 - 1.575.000 - 15.500.000 - 6.200.000 < 0, thuế 0
-Thực nhận   14.555.000
-```
-
-Trả theo giờ, 250.000 đ/giờ, 36 giờ:
-
-```text
-Lương chính 9.000.000, thuế 10% = 900.000, thực nhận 8.100.000
+Tính thuế   15.000.000 - 1.575.000 - 15.500.000 - 6.200.000 < 0, thuế 0
+Thực nhận   13.425.000
 ```
 
 ### Căn cứ và điều chưa mô hình hoá
@@ -137,17 +129,46 @@ Lương chính 9.000.000, thuế 10% = 900.000, thực nhận 8.100.000
 | Trần 50.600.000 đ | 20 lần mức tham chiếu 2.530.000 đ, từ 01/07/2026 |
 | Biểu 5 bậc | Điều 9 Luật Thuế TNCN 109/2025/QH15, từ kỳ tính thuế 2026 |
 | Giảm trừ 15,5 và 6,2 triệu | Nghị quyết 110/2025/UBTVQH15 |
-| Khấu trừ 10% từ 5 triệu/lần | Khoản 2 Điều 50 Nghị định 253/2026/NĐ-CP, từ 01/07/2026, đối chiếu qua bài của đơn vị tư vấn, chưa đọc văn bản gốc |
 
 Các con số này là hằng số trong `PayrollConstants`, áp dụng cho mọi kỳ, nên kỳ trước 01/07/2026 sẽ dùng mức mới.
 
 Những điểm cố ý đơn giản hoá, kế toán xử lý bằng Thưởng/điều chỉnh khi cần:
 
 - BHTN thực tế có trần riêng theo lương tối thiểu vùng. Ở đây dùng chung một trần, chỉ lệch với lương trên 50,6 triệu.
-- Mọi phụ cấp đều chịu thuế và không tính vào lương đóng BHXH.
-- Chưa xét trường hợp làm dưới 14 ngày không phải đóng BHXH, và chưa xét cam kết 08/CK-TNCN của người trả theo giờ.
-- Giáo viên trả theo tháng không có định mức giờ và tiền vượt giờ.
+- Không có phụ cấp cố định; khoản thêm nhập vào Thưởng/điều chỉnh, chịu thuế, không tính vào lương đóng BHXH.
+- Chưa xét trường hợp làm dưới 14 ngày không phải đóng BHXH.
+- Không trả theo giờ dạy, không có định mức giờ và tiền vượt giờ: dạy nhiều buổi hơn thì kế toán thưởng qua Thưởng/điều chỉnh.
 - Không có tạm ứng lương, xuất file ngân hàng, nộp tờ khai thuế.
+
+### Nghỉ việc (bổ sung 2026-11-18)
+
+Không có hợp đồng nên không có "ngày hết hợp đồng". Mọi kiểu nghỉ (hết hạn, nghỉ trước hạn, cho thôi việc) đều là
+**Cho nghỉ** kèm **ngày làm việc cuối**:
+
+| Tình huống | Cách nhập | Kết quả trên phiếu |
+|---|---|---|
+| Hết hạn đúng cuối tháng | Ngày cuối = ngày cuối tháng | Đủ tháng, tháng sau không còn phiếu |
+| Nghỉ giữa tháng | Ngày cuối = ngày nghỉ thật | Lương chia theo ngày lịch tới ngày đó |
+| Nhập nhầm ngày | Bấm **Sửa ngày nghỉ**, nhập lại | Kỳ còn nháp lấy ngày mới khi tính lại; lần sửa ghi nhật ký `TEACHER_LAST_WORK_DATE_CORRECT` |
+| Ngày nghỉ rơi vào tháng đã chốt | Vẫn nhập đúng ngày | Phiếu đã chốt không đổi; hộp thoại cảnh báo để kế toán bù bằng Thưởng/điều chỉnh ở kỳ sau |
+
+Ràng buộc: ngày nghỉ không ở tương lai, không trước ngày bắt đầu làm việc, phải bàn giao hết lớp mở trước khi cho nghỉ.
+Người nghỉ được trả **cùng kỳ lương tháng**, không có phiếu quyết toán riêng (xem hướng phát triển).
+
+Cảnh báo kỳ đã chốt nằm ở frontend: `teachers` không được gọi `payroll` vì `payroll → teachers` đã có, gọi ngược sẽ tạo
+vòng phụ thuộc.
+
+### Hướng phát triển (bổ sung 2026-11-18)
+
+| Nội dung | Vì sao chưa làm | Căn cứ |
+|---|---|---|
+| Quyết toán khi nghỉ: phiếu riêng, chốt và trả ngay | Phá quy tắc mỗi tháng đúng một kỳ; người nghỉ đầu tháng có thể nhận tiền sau hạn 14 ngày làm việc | Điều 48 BLLĐ 2019: thanh toán trong 14 ngày làm việc, cá biệt tối đa 30 ngày |
+| Quy tắc 14 ngày của BHXH | Cần định nghĩa ngày làm việc của trung tâm (Thứ 2 – Thứ 7 hay Thứ 2 – Thứ 6, ngày lễ) | Khoản 5 Điều 33 Luật BHXH 2024: không làm việc, không hưởng lương từ 14 ngày làm việc trở lên trong tháng thì không đóng tháng đó, trừ khi hai bên thoả thuận đóng |
+| Chia lương theo ngày công thay vì ngày lịch | Không bắt buộc; do quy chế lương của đơn vị quy định | Các bài hướng dẫn tính lương theo ngày công chuẩn (thuvienphapluat, MISA AMIS) |
+| Hẹn trước ngày nghỉ ở tương lai | Cho nghỉ khoá nhận lớp ngay, hẹn trước cần thêm trạng thái "sắp nghỉ" | - |
+| Trợ cấp thôi việc, tiền phép năm chưa nghỉ, quyết toán thuế năm | Mỗi khoản là một nghiệp vụ riêng | Điều 46, khoản 3 Điều 113 BLLĐ 2019 |
+
+Trong lúc chưa có, kế toán nhập các khoản phát sinh vào Thưởng/điều chỉnh kèm lý do.
 
 ## 6. Kiến trúc
 
@@ -162,7 +183,7 @@ Phụ thuộc mới: `payroll → teachers` (điều khoản lương) và `payro
 ## 7. Kiểm thử
 
 - `PayrollRulesTest`: từng nhánh công thức, ví dụ ở mục 5, biên của bậc thuế và ngưỡng 5 triệu.
-- Test usecase: chặn kỳ tương lai, chặn gửi duyệt khi chưa hết kỳ, giữ điều chỉnh khi tính lại.
-- `PayrollRunAdminControllerIT`: toàn luồng với điểm danh thật, giáo viên không thấy phiếu chưa duyệt.
+- Test usecase: chặn kỳ tương lai, chặn chốt kỳ khi chưa hết tháng, giữ điều chỉnh khi tính lại.
+- `PayrollRunAdminControllerIT`: toàn luồng với điểm danh thật, giáo viên không thấy phiếu chưa chốt.
 - `TeacherAdminControllerIT`: tạo giáo viên kèm lương, người thiếu quyền lương không đọc được mức lương.
 - `ModularityTests`: phụ thuộc mới không tạo vòng.

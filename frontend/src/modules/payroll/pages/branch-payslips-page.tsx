@@ -27,7 +27,7 @@ export function BranchPayslipsPage() {
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Chi trả lương"
-          description="Phiếu lương đã được admin gốc duyệt, chuyển xuống chi nhánh chủ quản của giáo viên. Chi nhánh trả đủ một lần rồi đánh dấu đã thanh toán, không sửa được số tiền."
+          description="Phiếu lương của kỳ đã chốt, chuyển xuống chi nhánh chủ quản của giáo viên. Chi nhánh trả đủ một lần rồi đánh dấu đã thanh toán, không sửa được số tiền."
         />
 
         {controller.payslips.isError ? <ErrorNotice error={controller.payslips.error} /> : null}
@@ -81,7 +81,7 @@ function PayslipsSection({ controller }: { readonly controller: Controller }) {
       <EmptyState
         icon={<Banknote size={28} aria-hidden />}
         title="Không có phiếu lương phù hợp"
-        description="Phiếu hiện ở đây sau khi admin gốc duyệt kỳ lương."
+        description="Phiếu hiện ở đây sau khi kỳ lương được chốt."
       />
     );
   }

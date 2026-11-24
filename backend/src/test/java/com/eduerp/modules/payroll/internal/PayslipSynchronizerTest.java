@@ -12,7 +12,6 @@ import com.eduerp.modules.attendance.AttendanceManagement.TeachingSummary;
 import com.eduerp.modules.payroll.PayslipFixtures;
 import com.eduerp.modules.payroll.internal.model.PayrollRun;
 import com.eduerp.modules.payroll.internal.repository.PayslipRepository;
-import com.eduerp.modules.teachers.TeachersConstants.PayType;
 import com.eduerp.modules.teachers.TeachersManagement;
 import com.eduerp.modules.teachers.TeachersManagement.PayTerms;
 import java.math.BigDecimal;
@@ -26,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 class PayslipSynchronizerTest {
 
+    /** Tháng 31 ngày. */
     private static final YearMonth OCTOBER = YearMonth.of(2026, 10);
     private static final LocalDate LONG_AGO = LocalDate.of(2020, 1, 1);
 
@@ -38,17 +38,11 @@ class PayslipSynchronizerTest {
             identity);
 
     private final PayrollRun run = new PayrollRun(2026, 10);
-    private final UUID hourlyTeacher = UUID.randomUUID();
-    private final UUID monthlyTeacher = UUID.randomUUID();
+    private final UUID teacher = UUID.randomUUID();
+    private final UUID otherTeacher = UUID.randomUUID();
 
-    private static PayTerms hourly(UUID accountId, long rate) {
-        return new PayTerms(accountId, PayType.HOURLY, null, BigDecimal.valueOf(rate), LONG_AGO, null, null, 0,
-                BigDecimal.ZERO);
-    }
-
-    private static PayTerms monthly(UUID accountId, long salary, LocalDate lastWorkDate) {
-        return new PayTerms(accountId, PayType.MONTHLY, BigDecimal.valueOf(salary), null, LONG_AGO, null, lastWorkDate,
-                0, BigDecimal.ZERO);
+    private static PayTerms monthly(UUID accountId, long salary, LocalDate start, LocalDate lastWorkDate) {
+        return new PayTerms(accountId, BigDecimal.valueOf(salary), start, null, lastWorkDate, 0);
     }
 
     private void givenTaught(TeachingSummary... summaries) {
@@ -66,63 +60,67 @@ class PayslipSynchronizerTest {
         when(payslips.findAllByPayrollRun_Id(any())).thenReturn(List.of());
     }
 
+    /** Số buổi và số giờ lấy từ điểm danh để ghi lên phiếu, nhưng tiền lương chỉ theo lương tháng. */
     @Test
-    void hoursComeFromAttendance() {
-        when(teachers.listPayTerms()).thenReturn(List.of(hourly(hourlyTeacher, 200_000)));
-        givenTaught(new TeachingSummary(hourlyTeacher, 12, 18 * 60));
+    void sessionsComeFromAttendanceButDoNotChangeThePay() {
+        when(teachers.listPayTerms()).thenReturn(List.of(monthly(teacher, 10_000_000, LONG_AGO, null)));
+        givenTaught(new TeachingSummary(teacher, 12, 18 * 60));
 
         var created = synchronizer.synchronize(run);
 
         assertThat(created).hasSize(1);
         assertThat(created.get(0).getSessionCount()).isEqualTo(12);
         assertThat(created.get(0).getHoursWorked()).isEqualByComparingTo("18");
-        assertThat(created.get(0).getGrossPay()).isEqualByComparingTo("3600000");
+        assertThat(created.get(0).getGrossPay()).isEqualByComparingTo("10000000");
     }
 
     @Test
-    void anHourlyTeacherWhoDidNotTeachGetsNoPayslipButAMonthlyOneStillDoes() {
-        when(teachers.listPayTerms()).thenReturn(List.of(hourly(hourlyTeacher, 200_000),
-                monthly(monthlyTeacher, 10_000_000, null)));
+    void aTeacherWhoStartsAfterThePeriodGetsNoPayslipEvenWithoutTeaching() {
+        when(teachers.listPayTerms()).thenReturn(List.of(monthly(teacher, 10_000_000, LocalDate.of(2026, 11, 1), null),
+                monthly(otherTeacher, 10_000_000, LONG_AGO, null)));
         givenTaught();
 
         var created = synchronizer.synchronize(run);
 
         assertThat(created).hasSize(1);
-        assertThat(created.get(0).getAccountId()).isEqualTo(monthlyTeacher);
+        assertThat(created.get(0).getAccountId()).isEqualTo(otherTeacher);
     }
 
     @Test
-    void aTeacherWhoLeftStillGetsPaidForTheSessionsTaught() {
-        var left = new PayTerms(hourlyTeacher, PayType.HOURLY, null, BigDecimal.valueOf(200_000), LONG_AGO, null,
-                LocalDate.of(2026, 10, 10), 0, BigDecimal.ZERO);
-        when(teachers.listPayTerms()).thenReturn(List.of(left));
-        givenTaught(new TeachingSummary(hourlyTeacher, 2, 180));
+    void aTeacherWhoLeftMidMonthIsPaidUpToTheLastWorkDate() {
+        when(teachers.listPayTerms())
+                .thenReturn(List.of(monthly(teacher, 31_000_000, LONG_AGO, LocalDate.of(2026, 10, 10))));
+        givenTaught();
 
-        assertThat(synchronizer.synchronize(run)).hasSize(1);
+        var created = synchronizer.synchronize(run);
+
+        assertThat(created.get(0).getPaidDays()).isEqualTo(10);
+        assertThat(created.get(0).getGrossPay()).isEqualByComparingTo("10000000");
     }
 
     @Test
     void recalculatingKeepsTheAdjustmentAndNote() {
-        var existing = PayslipFixtures.hourly(run, hourlyTeacher, 1_000_000, 5);
+        var existing = PayslipFixtures.withoutDeductions(run, teacher, 1_000_000);
         existing.changeAdjustment(new BigDecimal("300000"), "Thưởng");
         when(payslips.findAllByPayrollRun_Id(any())).thenReturn(List.of(existing));
-        when(teachers.listPayTerms()).thenReturn(List.of(hourly(hourlyTeacher, 200_000)));
-        givenTaught(new TeachingSummary(hourlyTeacher, 12, 25 * 60));
+        when(teachers.listPayTerms()).thenReturn(List.of(monthly(teacher, 20_000_000, LONG_AGO, null)));
+        givenTaught();
 
         var updated = synchronizer.synchronize(run);
 
         assertThat(updated).containsExactly(existing);
-        assertThat(existing.getGrossPay()).isEqualByComparingTo("5000000");
+        assertThat(existing.getGrossPay()).isEqualByComparingTo("20000000");
         assertThat(existing.getAdjustment()).isEqualByComparingTo("300000");
         assertThat(existing.getNote()).isEqualTo("Thưởng");
-        assertThat(existing.getIncomeTaxWithheld()).as("10% x 5.300.000").isEqualByComparingTo("530000");
+        assertThat(existing.getIncomeTaxWithheld()).as("5% x (20.300.000 - 2.100.000 - 15.500.000)")
+                .isEqualByComparingTo("135000");
     }
 
     @Test
     void aPayslipOfSomeoneWithNothingLeftToPayIsRemoved() {
-        var stale = PayslipFixtures.hourly(run, hourlyTeacher, 1_000_000, 5);
+        var stale = PayslipFixtures.withoutDeductions(run, teacher, 1_000_000);
         when(payslips.findAllByPayrollRun_Id(any())).thenReturn(List.of(stale));
-        when(teachers.listPayTerms()).thenReturn(List.of(hourly(hourlyTeacher, 200_000)));
+        when(teachers.listPayTerms()).thenReturn(List.of(monthly(teacher, 10_000_000, LocalDate.of(2026, 11, 1), null)));
         givenTaught();
 
         assertThat(synchronizer.synchronize(run)).isEmpty();
@@ -137,9 +135,9 @@ class PayslipSynchronizerTest {
     void missingPayTermsListsTeachersWithoutTermsWithTheirSessions() {
         var noTermsIdle = UUID.randomUUID();
         var noTermsTaught = UUID.randomUUID();
-        when(teachers.listPayTerms()).thenReturn(List.of(hourly(hourlyTeacher, 200_000)));
+        when(teachers.listPayTerms()).thenReturn(List.of(monthly(teacher, 10_000_000, LONG_AGO, null)));
         when(teachers.listActiveAccountsWithoutPayTerms()).thenReturn(List.of(noTermsIdle, noTermsTaught));
-        givenTaught(new TeachingSummary(noTermsTaught, 4, 360), new TeachingSummary(hourlyTeacher, 2, 180));
+        givenTaught(new TeachingSummary(noTermsTaught, 4, 360), new TeachingSummary(teacher, 2, 180));
 
         assertThat(synchronizer.missingPayTerms(OCTOBER)).isEqualTo(Map.of(noTermsIdle, 0, noTermsTaught, 4));
     }

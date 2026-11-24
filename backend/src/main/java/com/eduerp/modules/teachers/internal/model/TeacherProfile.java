@@ -5,8 +5,6 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -58,16 +56,9 @@ public class TeacherProfile {
     @Column(name = "deactivated_on")
     private LocalDate deactivatedOn;
 
-    /** null = chưa thiết lập lương (hồ sơ sinh tự động khi được cấp vai trò giảng dạy). */
-    @Enumerated(EnumType.STRING)
-    @Column(name = "pay_type")
-    private TeachersConstants.PayType payType;
-
+    /** Lương tháng. null = chưa thiết lập lương (hồ sơ sinh tự động khi được cấp vai trò giảng dạy). */
     @Column(name = "monthly_salary")
     private BigDecimal monthlySalary;
-
-    @Column(name = "hourly_rate")
-    private BigDecimal hourlyRate;
 
     @Column(name = "work_start_date")
     private LocalDate workStartDate;
@@ -77,11 +68,6 @@ public class TeacherProfile {
 
     @Column(name = "dependent_count", nullable = false)
     private int dependentCount;
-
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "teacher_allowances", joinColumns = @JoinColumn(name = "teacher_profile_id"))
-    @BatchSize(size = 50)
-    private final List<TeacherAllowance> allowances = new ArrayList<>();
 
     public TeacherProfile(UUID accountId, List<String> subjects, String phone, String bio) {
         this.accountId = accountId;
@@ -98,10 +84,6 @@ public class TeacherProfile {
     public void setSubjects(List<String> subjects) {
         this.subjects.clear();
         this.subjects.addAll(subjects);
-    }
-
-    public List<TeacherAllowance> getAllowances() {
-        return List.copyOf(allowances);
     }
 
     /** Lần ngừng đầu tiên chốt ngày làm việc cuối; mở lại thì xoá mốc đó. */
@@ -121,20 +103,15 @@ public class TeacherProfile {
     }
 
     public boolean isPayConfigured() {
-        return payType != null;
+        return monthlySalary != null;
     }
 
     /** Thay toàn bộ điều khoản lương. Kiểm tra hợp lệ nằm ở {@code TeacherPayRules}, gọi trước bước này. */
-    public void applyPayTerms(TeachersConstants.PayType payType, BigDecimal monthlySalary, BigDecimal hourlyRate,
-            LocalDate workStartDate, LocalDate probationEndDate, int dependentCount,
-            List<TeacherAllowance> allowances) {
-        this.payType = payType;
+    public void applyPayTerms(BigDecimal monthlySalary, LocalDate workStartDate, LocalDate probationEndDate,
+            int dependentCount) {
         this.monthlySalary = monthlySalary;
-        this.hourlyRate = hourlyRate;
         this.workStartDate = workStartDate;
         this.probationEndDate = probationEndDate;
         this.dependentCount = dependentCount;
-        this.allowances.clear();
-        this.allowances.addAll(allowances);
     }
 }

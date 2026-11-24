@@ -32,7 +32,6 @@ class PayrollConstantsTest {
     @Test
     void payrollRunStatusTransitionsAreDefinedInOrder() {
         assertThat(PayrollConstants.PayrollRunStatus.values()).containsExactly(
-                PayrollConstants.PayrollRunStatus.DRAFT, PayrollConstants.PayrollRunStatus.PENDING_APPROVAL,
-                PayrollConstants.PayrollRunStatus.APPROVED);
+                PayrollConstants.PayrollRunStatus.DRAFT, PayrollConstants.PayrollRunStatus.APPROVED);
     }
 }

@@ -1,5 +1,4 @@
 import { payBasisText, teachingText, type Payslip } from "@/entities/payroll";
-import { PAY_TYPE_LABEL } from "@/shared/constants/pay-type";
 import { formatter } from "@/shared/lib/format";
 import { GlassButton } from "@/shared/ui/glass-button";
 import { Pencil } from "lucide-react";
@@ -23,7 +22,6 @@ export function PayslipsTable({ rows, periodEnd, editable, onAdjust }: PayslipsT
             <th className="px-2 py-2 font-medium">Giáo viên</th>
             <th className="px-2 py-2 font-medium">Căn cứ tính</th>
             <th className="px-2 py-2 text-right font-medium">Lương chính</th>
-            <th className="px-2 py-2 text-right font-medium">Phụ cấp</th>
             <th className="px-2 py-2 text-right font-medium">Thưởng/điều chỉnh</th>
             <th className="px-2 py-2 text-right font-medium">BHXH 10,5%</th>
             <th className="px-2 py-2 text-right font-medium">Thuế TNCN</th>
@@ -35,14 +33,12 @@ export function PayslipsTable({ rows, periodEnd, editable, onAdjust }: PayslipsT
             <tr key={payslip.id} className="border-t border-slate-200/70 align-top">
               <td className="px-2 py-3">
                 <p className="text-mist-100">{payslip.accountFullName ?? "Chưa rõ tên"}</p>
-                <p className="text-xs text-mist-500">{PAY_TYPE_LABEL[payslip.payType]}</p>
               </td>
               <td className="px-2 py-3">
                 <p className="text-mist-100">{payBasisText(payslip, periodEnd)}</p>
                 <p className="text-xs text-mist-500">{teachingText(payslip)}</p>
               </td>
               <td className={AMOUNT_CELL}>{formatter.money(payslip.grossPay)}</td>
-              <td className={AMOUNT_CELL}>{formatter.money(payslip.allowancesTotal)}</td>
               <td className={AMOUNT_CELL}>
                 <AdjustmentCell payslip={payslip} editable={editable} onAdjust={onAdjust} />
               </td>

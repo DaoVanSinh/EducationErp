@@ -20,7 +20,7 @@ export function EditTeacherPayDialog({ pay, open, onClose }: EditTeacherPayDialo
       open={open}
       onClose={onClose}
       title="Thiết lập lương"
-      description="Áp dụng cho kỳ còn nháp khi tính lại. Kỳ đã duyệt giữ nguyên số liệu đã chốt."
+      description="Áp dụng cho kỳ còn nháp khi tính lại. Kỳ đã chốt giữ nguyên số liệu."
     >
       <form id="edit-teacher-pay-form" onSubmit={form.handleSubmit} className="flex flex-col gap-4" noValidate>
         {form.submitError ? <ErrorNotice error={form.submitError} /> : null}

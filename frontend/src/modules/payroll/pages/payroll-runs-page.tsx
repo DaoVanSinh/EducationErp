@@ -1,5 +1,6 @@
 import { Can, RequirePermission } from "@/entities/permission";
 import { usePayrollRunsPageController } from "@/modules/payroll/hooks/use-payroll-runs-page-controller";
+import { PAYROLL_STEPS } from "@/modules/payroll/model/payroll-run-steps";
 import { CreatePayrollRunDialog } from "@/modules/payroll/ui/create-payroll-run-dialog";
 import { PayrollRunsTable } from "@/modules/payroll/ui/payroll-runs-table";
 import { ACCESS_RULE } from "@/shared/constants/permissions";
@@ -14,11 +15,7 @@ import { Plus, Wallet } from "lucide-react";
 
 type Controller = ReturnType<typeof usePayrollRunsPageController>;
 
-const STEPS = [
-  { title: "1. Nháp", text: "Kế toán tạo kỳ cho một tháng. Hệ thống tính phiếu từ mức lương và điểm danh; kế toán thêm thưởng/điều chỉnh nếu có." },
-  { title: "2. Chờ duyệt", text: "Sau khi hết tháng, kế toán gửi duyệt. Hệ thống tính lại lần cuối và khoá chỉnh sửa." },
-  { title: "3. Đã duyệt", text: "Chủ trung tâm duyệt thì số liệu được chốt và giáo viên thấy phiếu lương. Từ chối thì kỳ về Nháp kèm lý do." },
-] as const;
+const STEPS = PAYROLL_STEPS.map((item) => ({ title: `${item.step}. ${item.title}`, text: item.hint }));
 
 export function PayrollRunsPage() {
   const controller = usePayrollRunsPageController();

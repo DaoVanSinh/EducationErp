@@ -1,5 +1,4 @@
 import { todayLocalIsoDate } from "@/shared/lib/local-date";
-import { PAY_TYPE, type PayType } from "@/shared/constants/pay-type";
 import type { TeacherPay, TeacherPayTermsPayload } from "@/entities/teacher";
 import { z } from "zod";
 
@@ -20,38 +19,26 @@ const subjectList = z
           .filter((subject) => subject.length > 0),
   );
 
-/** Ô tiền là chuỗi trong form; để trống hợp lệ ở đây, bắt buộc hay không tuỳ hình thức trả lương. */
-const moneyText = z
+/** Lương tháng là chuỗi trong form, bắt buộc và lớn hơn 0. */
+const salaryText = z
   .string()
   .trim()
-  .refine((value) => value.length === 0 || Number(value) > 0, "Nhập số lớn hơn 0");
-
-const allowanceRow = z.object({
-  name: z.string().trim().min(1, "Nhập tên phụ cấp"),
-  amount: z.string().trim().refine((value) => Number(value) > 0, "Nhập số tiền lớn hơn 0"),
-});
-
-export type AllowanceFormRow = z.input<typeof allowanceRow>;
+  .min(1, "Nhập lương tháng")
+  .refine((value) => Number(value) > 0, "Nhập số lớn hơn 0");
 
 const payFields = {
-  payType: z.enum([PAY_TYPE.monthly, PAY_TYPE.hourly]),
-  monthlySalary: moneyText,
-  hourlyRate: moneyText,
+  monthlySalary: salaryText,
   workStartDate: z.string().min(1, "Chọn ngày bắt đầu làm việc"),
   probationEndDate: z.string(),
   dependentCount: z.string().trim().refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0, "Nhập số nguyên từ 0"),
-  allowances: z.array(allowanceRow),
 };
 
 /** Giá trị các ô lương trong form, dùng chung cho tạo giáo viên và sửa lương. */
 export interface PayFormValues {
-  readonly payType: PayType;
   readonly monthlySalary: string;
-  readonly hourlyRate: string;
   readonly workStartDate: string;
   readonly probationEndDate: string;
   readonly dependentCount: string;
-  readonly allowances: AllowanceFormRow[];
 }
 
 /** Setter của riêng các ô lương - TeacherPayFields không cần biết form bao ngoài còn những ô nào. */
@@ -66,46 +53,28 @@ export function toPayFieldSetter(setValue: (field: never, value: never) => void)
 }
 
 export const EMPTY_PAY_VALUES: PayFormValues = {
-  payType: PAY_TYPE.hourly,
   monthlySalary: "",
-  hourlyRate: "",
   workStartDate: todayLocalIsoDate(),
   probationEndDate: "",
   dependentCount: "0",
-  allowances: [],
 };
 
 export function toPayFormValues(pay: TeacherPay): PayFormValues {
   return {
-    payType: pay.payType ?? PAY_TYPE.hourly,
     monthlySalary: pay.monthlySalary === null ? "" : String(pay.monthlySalary),
-    hourlyRate: pay.hourlyRate === null ? "" : String(pay.hourlyRate),
     workStartDate: pay.workStartDate ?? todayLocalIsoDate(),
     probationEndDate: pay.probationEndDate ?? "",
     dependentCount: String(pay.dependentCount),
-    allowances: pay.allowances.map((allowance) => ({ name: allowance.name, amount: String(allowance.amount) })),
   };
 }
 
 type PayFieldValues = {
-  readonly payType: PayType;
-  readonly monthlySalary: string;
-  readonly hourlyRate: string;
   readonly workStartDate: string;
   readonly probationEndDate: string;
 };
 
-/** Ô bắt buộc tuỳ hình thức trả lương - backend kiểm tra lại bằng TeacherPayRules. */
+/** Ngày hết thử việc không trước ngày bắt đầu - backend kiểm tra lại bằng TeacherPayRules. */
 function refinePayFields(values: PayFieldValues, context: z.RefinementCtx): void {
-  if (values.payType === PAY_TYPE.hourly) {
-    if (values.hourlyRate.length === 0) {
-      context.addIssue({ code: "custom", path: ["hourlyRate"], message: "Nhập đơn giá một giờ" });
-    }
-    return;
-  }
-  if (values.monthlySalary.length === 0) {
-    context.addIssue({ code: "custom", path: ["monthlySalary"], message: "Nhập lương tháng" });
-  }
   if (values.probationEndDate.length > 0 && values.probationEndDate < values.workStartDate) {
     context.addIssue({
       code: "custom",
@@ -115,26 +84,12 @@ function refinePayFields(values: PayFieldValues, context: z.RefinementCtx): void
   }
 }
 
-/** Ô của hình thức không chọn bị bỏ đi, để đổi qua lại giữa hai hình thức không gửi dữ liệu thừa lên backend. */
 function toPayTerms(values: z.output<z.ZodObject<typeof payFields>>): TeacherPayTermsPayload {
-  const shared = { payType: values.payType, workStartDate: values.workStartDate };
-  if (values.payType === PAY_TYPE.hourly) {
-    return {
-      ...shared,
-      monthlySalary: null,
-      hourlyRate: Number(values.hourlyRate),
-      probationEndDate: null,
-      dependentCount: 0,
-      allowances: [],
-    };
-  }
   return {
-    ...shared,
     monthlySalary: Number(values.monthlySalary),
-    hourlyRate: null,
+    workStartDate: values.workStartDate,
     probationEndDate: values.probationEndDate.length === 0 ? null : values.probationEndDate,
     dependentCount: Number(values.dependentCount),
-    allowances: values.allowances.map((row) => ({ name: row.name, amount: Number(row.amount) })),
   };
 }
 

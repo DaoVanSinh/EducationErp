@@ -1,6 +1,7 @@
 package com.eduerp.modules.payroll.usecase;
 
 import com.eduerp.modules.payroll.PayrollConstants;
+import com.eduerp.modules.payroll.PayrollEvents;
 import com.eduerp.modules.payroll.PayrollPeriodNotEndedException;
 import com.eduerp.modules.payroll.PayrollRunEmptyException;
 import com.eduerp.modules.payroll.PayrollRunMissingPayTermsException;
@@ -10,24 +11,31 @@ import com.eduerp.modules.payroll.internal.PayrollClock;
 import com.eduerp.modules.payroll.internal.PayslipSynchronizer;
 import com.eduerp.modules.payroll.internal.repository.PayrollRunRepository;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Luôn tính lại trước khi gửi: người duyệt phải thấy số mới nhất, kể cả khi điểm danh vừa được sửa sau lần tính
- * trước. Tháng chưa hết thì giờ dạy còn thiếu; còn người đã dạy mà chưa có mức lương thì họ sẽ bị bỏ sót.
+ * Bước 2 của kỳ lương (Tạo → <b>Chốt</b> → Trả): khoá số liệu, giáo viên thấy phiếu, chi nhánh bắt đầu chi trả.
+ *
+ * <p>Luôn tính lại ngay trước khi khoá, để số được chốt là số mới nhất kể cả khi điểm danh vừa được sửa. Chặn khi tháng
+ * chưa hết (giờ dạy còn thiếu), khi còn người đã dạy mà chưa có mức lương (họ sẽ bị bỏ sót), và khi kỳ không có phiếu
+ * nào. Trạng thái lưu là {@code APPROVED}: chốt kỳ chính là phê duyệt bảng lương, cần quyền {@code PAYROLL:APPROVE}.
  */
 @Service
-public class SubmitPayrollRunForApproval {
+public class FinalizePayrollRun {
 
     private final PayrollRunRepository runs;
     private final PayslipSynchronizer synchronizer;
     private final PayrollClock clock;
+    private final ApplicationEventPublisher events;
 
-    SubmitPayrollRunForApproval(PayrollRunRepository runs, PayslipSynchronizer synchronizer, PayrollClock clock) {
+    FinalizePayrollRun(PayrollRunRepository runs, PayslipSynchronizer synchronizer, PayrollClock clock,
+            ApplicationEventPublisher events) {
         this.runs = runs;
         this.synchronizer = synchronizer;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -49,6 +57,7 @@ public class SubmitPayrollRunForApproval {
         if (synchronizer.synchronize(run).isEmpty()) {
             throw new PayrollRunEmptyException(payrollRunId);
         }
-        run.submitForApproval();
+        run.approve();
+        events.publishEvent(new PayrollEvents.PayrollRunApproved(payrollRunId, actorAccountId, actorBranchId));
     }
 }

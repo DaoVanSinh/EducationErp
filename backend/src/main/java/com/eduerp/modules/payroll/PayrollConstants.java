@@ -15,7 +15,7 @@ public final class PayrollConstants {
     }
 
     public enum PayrollRunStatus {
-        DRAFT, PENDING_APPROVAL, APPROVED
+        DRAFT, APPROVED
     }
 
     /** Lương trả đủ một lần, bằng tiền mặt hoặc chuyển khoản. */
@@ -76,10 +76,6 @@ public final class PayrollConstants {
         /** Nghị quyết 110/2025/UBTVQH15. */
         public static final BigDecimal PERSONAL_DEDUCTION = new BigDecimal("15500000");
         public static final BigDecimal DEPENDENT_DEDUCTION = new BigDecimal("6200000");
-
-        /** Khấu trừ tại nguồn của người trả theo giờ: Nghị định 253/2026/NĐ-CP, từ 01/07/2026. */
-        public static final BigDecimal HOURLY_WITHHOLDING_RATE = new BigDecimal("0.10");
-        public static final BigDecimal HOURLY_WITHHOLDING_THRESHOLD = new BigDecimal("5000000");
     }
 
     /** Không cần cache namespace nào ở V1 (không có read nóng cần cache) - để trống theo khuôn tier 0. */

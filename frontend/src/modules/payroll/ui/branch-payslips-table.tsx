@@ -21,7 +21,7 @@ function paymentText(row: BranchPayslip): string {
   return `${formatter.date(paidOn)}${method}`;
 }
 
-/** Số tiền đã chốt lúc duyệt, ở đây chỉ đọc. Thanh toán đủ một lần cho từng phiếu. */
+/** Số tiền đã chốt cùng kỳ lương, ở đây chỉ đọc. Thanh toán đủ một lần cho từng phiếu. */
 export function BranchPayslipsTable({ rows, onPay, onUndo }: BranchPayslipsTableProps) {
   return (
     <ul className="flex flex-col gap-2">

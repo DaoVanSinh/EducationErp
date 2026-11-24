@@ -12,14 +12,14 @@ public final class TeacherFixtures {
     private TeacherFixtures() {
     }
 
-    /** Ghi lương bằng SQL: nạp hồ sơ rồi gọi applyPayTerms ngoài transaction sẽ lỗi lazy ở danh sách phụ cấp. */
+    /** Ghi lương bằng SQL: nạp hồ sơ rồi gọi applyPayTerms ngoài transaction sẽ lỗi lazy ở danh sách môn dạy. */
     public static void makeAssignable(TeacherProfileRepository profiles, JdbcTemplate jdbc, UUID accountId) {
         if (!profiles.existsByAccountId(accountId)) {
             profiles.save(new TeacherProfile(accountId, List.of("Toán"), null, null));
         }
         jdbc.update("""
                 UPDATE teacher_profiles
-                SET pay_type = 'HOURLY', hourly_rate = 150000, work_start_date = CURRENT_DATE
+                SET monthly_salary = 10000000, work_start_date = CURRENT_DATE
                 WHERE account_id = ?
                 """, accountId);
     }

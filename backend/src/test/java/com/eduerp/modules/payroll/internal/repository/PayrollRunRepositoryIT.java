@@ -88,9 +88,9 @@ class PayrollRunRepositoryIT {
         var runWithPayslips = runs.save(new PayrollRun(2026, 5));
         var emptyRun = runs.save(new PayrollRun(2026, 6));
         payslips.save(PayslipFixtures.monthly(runWithPayslips, newAccountId("agg1@eduerp.local"), 10_000_000));
-        var hourly = PayslipFixtures.hourly(runWithPayslips, newAccountId("agg2@eduerp.local"), 3_000_000, 20);
-        hourly.changeAdjustment(new BigDecimal("500000"), "Thưởng");
-        payslips.save(hourly);
+        var noDeductions = PayslipFixtures.withoutDeductions(runWithPayslips, newAccountId("agg2@eduerp.local"), 3_000_000);
+        noDeductions.changeAdjustment(new BigDecimal("500000"), "Thưởng");
+        payslips.save(noDeductions);
         payslips.flush();
 
         var aggregates = payslips.aggregateByPayrollRunIds(List.of(runWithPayslips.getId(), emptyRun.getId()));

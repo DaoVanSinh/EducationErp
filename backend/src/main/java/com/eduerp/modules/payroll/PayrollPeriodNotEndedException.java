@@ -7,6 +7,6 @@ import org.springframework.http.HttpStatus;
 public final class PayrollPeriodNotEndedException extends PayrollException {
     public PayrollPeriodNotEndedException(LocalDate periodEnd) {
         super("PAYROLL_PERIOD_NOT_ENDED", HttpStatus.CONFLICT,
-                "Kỳ lương kết thúc vào " + periodEnd + ", chỉ gửi duyệt được sau ngày đó");
+                "Kỳ lương kết thúc vào " + periodEnd + ", chỉ chốt được sau ngày đó");
     }
 }

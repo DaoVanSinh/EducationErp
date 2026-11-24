@@ -5,15 +5,12 @@ import com.eduerp.modules.payroll.dto.CreatePayrollRunRequest;
 import com.eduerp.modules.payroll.dto.PayrollRunDetailResponse;
 import com.eduerp.modules.payroll.dto.PayrollRunResponse;
 import com.eduerp.modules.payroll.dto.PayslipResponse;
-import com.eduerp.modules.payroll.dto.RejectPayrollRunRequest;
 import com.eduerp.modules.payroll.dto.UpdatePayslipRequest;
-import com.eduerp.modules.payroll.usecase.ApprovePayrollRun;
 import com.eduerp.modules.payroll.usecase.CreatePayrollRun;
+import com.eduerp.modules.payroll.usecase.FinalizePayrollRun;
 import com.eduerp.modules.payroll.usecase.GetPayrollRun;
 import com.eduerp.modules.payroll.usecase.ListPayrollRuns;
 import com.eduerp.modules.payroll.usecase.RecalculatePayrollRun;
-import com.eduerp.modules.payroll.usecase.RejectPayrollRun;
-import com.eduerp.modules.payroll.usecase.SubmitPayrollRunForApproval;
 import com.eduerp.modules.payroll.usecase.UpdatePayslip;
 import com.eduerp.shared.AccountPrincipal;
 import com.eduerp.shared.PageResponse;
@@ -40,23 +37,18 @@ class PayrollRunAdminController {
     private final CreatePayrollRun createPayrollRun;
     private final GetPayrollRun getPayrollRun;
     private final UpdatePayslip updatePayslip;
-    private final SubmitPayrollRunForApproval submitPayrollRunForApproval;
-    private final ApprovePayrollRun approvePayrollRun;
-    private final RejectPayrollRun rejectPayrollRun;
+    private final FinalizePayrollRun finalizePayrollRun;
     private final RecalculatePayrollRun recalculatePayrollRun;
 
     PayrollRunAdminController(ListPayrollRuns listPayrollRuns, CreatePayrollRun createPayrollRun,
-            GetPayrollRun getPayrollRun, UpdatePayslip updatePayslip,
-            SubmitPayrollRunForApproval submitPayrollRunForApproval, ApprovePayrollRun approvePayrollRun,
-            RejectPayrollRun rejectPayrollRun, RecalculatePayrollRun recalculatePayrollRun) {
+            GetPayrollRun getPayrollRun, UpdatePayslip updatePayslip, FinalizePayrollRun finalizePayrollRun,
+            RecalculatePayrollRun recalculatePayrollRun) {
         this.recalculatePayrollRun = recalculatePayrollRun;
         this.listPayrollRuns = listPayrollRuns;
         this.createPayrollRun = createPayrollRun;
         this.getPayrollRun = getPayrollRun;
         this.updatePayslip = updatePayslip;
-        this.submitPayrollRunForApproval = submitPayrollRunForApproval;
-        this.approvePayrollRun = approvePayrollRun;
-        this.rejectPayrollRun = rejectPayrollRun;
+        this.finalizePayrollRun = finalizePayrollRun;
     }
 
     @GetMapping
@@ -91,22 +83,10 @@ class PayrollRunAdminController {
         recalculatePayrollRun.execute(runId);
     }
 
-    @PostMapping("/{runId}/submit")
-    @PreAuthorize(AccessConstants.AccessRules.UPDATE_PAYROLL)
-    void submit(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID runId) {
-        submitPayrollRunForApproval.execute(runId, principal.accountId(), principal.homeBranchId());
-    }
-
-    @PostMapping("/{runId}/approve")
+    /** Chốt kỳ (bước 2 của Tạo → Chốt → Trả): khoá số liệu, giáo viên thấy phiếu, chi nhánh bắt đầu chi trả. */
+    @PostMapping("/{runId}/finalize")
     @PreAuthorize(AccessConstants.AccessRules.APPROVE_PAYROLL)
-    void approve(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID runId) {
-        approvePayrollRun.execute(runId, principal.accountId(), principal.homeBranchId());
-    }
-
-    @PostMapping("/{runId}/reject")
-    @PreAuthorize(AccessConstants.AccessRules.APPROVE_PAYROLL)
-    void reject(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID runId,
-            @Valid @RequestBody RejectPayrollRunRequest request) {
-        rejectPayrollRun.execute(runId, request.reason(), principal.accountId(), principal.homeBranchId());
+    void finalizeRun(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID runId) {
+        finalizePayrollRun.execute(runId, principal.accountId(), principal.homeBranchId());
     }
 }

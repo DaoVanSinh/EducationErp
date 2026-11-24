@@ -1,48 +1,38 @@
 import { GlassPanel } from "@/shared/ui/glass-panel";
 
-const RULES: readonly { readonly title: string; readonly lines: readonly string[] }[] = [
+/** Bốn bước tính một phiếu lương tháng, theo đúng thứ tự backend tính (PayrollRules). */
+const STEPS: readonly { readonly title: string; readonly text: string }[] = [
   {
-    title: "Trả theo tháng",
-    lines: [
-      "Lương chính = Lương tháng / số ngày của tháng x (ngày chính thức + 85% x ngày thử việc)",
-      "Phụ cấp = Tổng phụ cấp x ngày làm việc / số ngày của tháng",
-      "BHXH = 10,5% x Lương chính, tối đa tính trên 50.600.000 đ",
-      "Thuế = biểu lũy tiến 5 bậc trên (Thu nhập - BHXH - 15.500.000 đ - 6.200.000 đ x người phụ thuộc)",
-    ],
+    title: "1. Lương chính",
+    text: "Lương tháng ÷ số ngày của tháng × (ngày chính thức + 85% × ngày thử việc). Làm đủ tháng thì bằng đúng lương tháng.",
   },
   {
-    title: "Trả theo giờ",
-    lines: [
-      "Giờ dạy = tổng thời lượng các buổi đã điểm danh trong tháng",
-      "Lương chính = Giờ dạy x Đơn giá",
-      "Không có BHXH và phụ cấp",
-      "Thuế = 10% x Thu nhập khi Thu nhập từ 5.000.000 đ, dưới mức này không khấu trừ",
-    ],
+    title: "2. Thu nhập",
+    text: "Lương chính + Thưởng/điều chỉnh. Phụ cấp bằng 0; khoản thêm (ăn trưa, đi lại...) nhập vào Thưởng/điều chỉnh kèm lý do.",
+  },
+  {
+    title: "3. Trừ BHXH và thuế",
+    text: "BHXH = 10,5% × Lương chính, tối đa tính trên 50.600.000 đ. Thuế = biểu lũy tiến 5 bậc trên (Thu nhập − BHXH − 15.500.000 đ − 6.200.000 đ × người phụ thuộc).",
+  },
+  {
+    title: "4. Thực nhận",
+    text: "Thu nhập − BHXH − Thuế. Số buổi dạy trên phiếu lấy từ điểm danh, chỉ để đối chiếu, không làm đổi lương.",
   },
 ];
 
-/** Công thức hiện ngay cạnh số liệu, để kế toán và người duyệt tự đối chiếu được từng phiếu. */
+/** Công thức hiện ngay cạnh số liệu, để kế toán và người chốt kỳ tự đối chiếu được từng phiếu. */
 export function PayrollFormulaGuide() {
   return (
     <GlassPanel className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-sm font-semibold text-mist-100">Cách tính</h2>
-        <p className="text-xs text-mist-500">
-          Thu nhập = Lương chính + Phụ cấp + Thưởng/điều chỉnh. Thực nhận = Thu nhập - BHXH - Thuế.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {RULES.map((rule) => (
-          <section key={rule.title} className="glass rounded-2xl p-3">
-            <h3 className="text-sm font-medium text-mist-100">{rule.title}</h3>
-            <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-xs text-mist-400">
-              {rule.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </section>
+      <h2 className="text-sm font-semibold text-mist-100">Cách tính lương tháng</h2>
+      <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {STEPS.map((step) => (
+          <li key={step.title} className="glass rounded-2xl p-3">
+            <p className="text-sm font-medium text-mist-100">{step.title}</p>
+            <p className="mt-1 text-xs text-mist-400">{step.text}</p>
+          </li>
         ))}
-      </div>
+      </ol>
     </GlassPanel>
   );
 }

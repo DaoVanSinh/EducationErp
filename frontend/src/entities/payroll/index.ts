@@ -26,7 +26,6 @@ export {
   type PayrollRunSummary,
   type PayslipPaymentMethod,
   type UndoPayslipPaymentPayload,
-  type RejectPayrollRunPayload,
   type UpdatePayslipPayload,
 } from "@/entities/payroll/model/payroll-schema";
 export { payBasisText, teachingText } from "@/entities/payroll/model/payslip-format";

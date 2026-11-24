@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Đồng bộ phiếu lương của một kỳ với điều khoản lương và điểm danh hiện tại. Dùng chung cho tạo kỳ, tính lại và
- * gửi duyệt, nên cả ba luôn cho cùng một kết quả. Thưởng/điều chỉnh và ghi chú của kế toán được giữ nguyên.
+ * chốt kỳ, nên cả ba luôn cho cùng một kết quả. Thưởng/điều chỉnh và ghi chú của kế toán được giữ nguyên.
  */
 @Component
 public class PayslipSynchronizer {
@@ -64,7 +64,7 @@ public class PayslipSynchronizer {
 
     /**
      * Giáo viên chưa thiết lập lương cùng số buổi đã dạy trong kỳ. Số buổi lớn hơn 0 là người sẽ bị bỏ sót lương,
-     * chặn gửi duyệt; bằng 0 là chưa dạy gì, chỉ cảnh báo.
+     * chặn chốt kỳ; bằng 0 là chưa dạy gì, chỉ cảnh báo.
      */
     public Map<UUID, Integer> missingPayTerms(YearMonth period) {
         var missing = new HashMap<UUID, Integer>();
@@ -78,9 +78,9 @@ public class PayslipSynchronizer {
     private static PayInput toInput(TeachersManagement.PayTerms terms, AttendanceManagement.TeachingSummary teaching,
             Payslip current) {
         var adjustment = current == null ? BigDecimal.ZERO : current.getAdjustment();
-        return new PayInput(terms.payType(), terms.monthlySalary(), terms.hourlyRate(), terms.workStartDate(),
-                terms.probationEndDate(), terms.lastWorkDate(), terms.dependentCount(), terms.allowancesTotal(),
-                teaching.sessionCount(), teaching.totalMinutes(), adjustment);
+        return new PayInput(terms.monthlySalary(), terms.workStartDate(), terms.probationEndDate(),
+                terms.lastWorkDate(), terms.dependentCount(), teaching.sessionCount(), teaching.totalMinutes(),
+                adjustment);
     }
 
     private static Payslip upsert(PayrollRun run, UUID accountId, Payslip current, PayslipFigures figures) {

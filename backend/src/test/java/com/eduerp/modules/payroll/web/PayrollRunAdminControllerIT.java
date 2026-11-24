@@ -23,9 +23,7 @@ import com.eduerp.modules.identity.internal.repository.AccountRepository;
 import com.eduerp.modules.organization.internal.model.Branch;
 import com.eduerp.modules.organization.internal.repository.BranchRepository;
 import com.eduerp.modules.payroll.dto.CreatePayrollRunRequest;
-import com.eduerp.modules.payroll.dto.RejectPayrollRunRequest;
 import com.eduerp.modules.payroll.dto.UpdatePayslipRequest;
-import com.eduerp.modules.teachers.TeachersConstants.PayType;
 import com.eduerp.modules.teachers.internal.model.TeacherProfile;
 import com.eduerp.modules.teachers.internal.repository.TeacherProfileRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -129,15 +127,7 @@ class PayrollRunAdminControllerIT {
     private UUID monthlyTeacher(String prefix, String salary) {
         var accountId = newAccount(prefix);
         var profile = new TeacherProfile(accountId, List.of(), null, null);
-        profile.applyPayTerms(PayType.MONTHLY, new BigDecimal(salary), null, LONG_AGO, null, 0, List.of());
-        teacherProfiles.saveAndFlush(profile);
-        return accountId;
-    }
-
-    private UUID hourlyTeacher(String prefix, String rate) {
-        var accountId = newAccount(prefix);
-        var profile = new TeacherProfile(accountId, List.of(), null, null);
-        profile.applyPayTerms(PayType.HOURLY, null, new BigDecimal(rate), LONG_AGO, null, 0, List.of());
+        profile.applyPayTerms(new BigDecimal(salary), LONG_AGO, null, 0);
         teacherProfiles.saveAndFlush(profile);
         return accountId;
     }
@@ -182,31 +172,29 @@ class PayrollRunAdminControllerIT {
     }
 
     @Test
-    void runsTheFullFlowWithHoursFromAttendanceAndAuditsApproval() throws Exception {
+    void runsTheFullFlowWithSessionsFromAttendanceAndAuditsTheFinalize() throws Exception {
         var admin = signIn("payroll-run-admin-1@eduerp.local", AccessConstants.RoleCodes.ADMIN);
         var monthly = monthlyTeacher("full-month", "10000000");
-        var hourly = hourlyTeacher("full-hour", "200000");
-        var classId = newClass(hourly);
-        taught(hourly, classId, LocalDate.of(2026, 1, 5), 120);
-        taught(hourly, classId, LocalDate.of(2026, 1, 7), 90);
-        taught(hourly, classId, LocalDate.of(2026, 2, 2), 600);
+        var teaching = monthlyTeacher("full-teach", "12000000");
+        var classId = newClass(teaching);
+        taught(teaching, classId, LocalDate.of(2026, 1, 5), 120);
+        taught(teaching, classId, LocalDate.of(2026, 1, 7), 90);
+        taught(teaching, classId, LocalDate.of(2026, 2, 2), 600);
 
         var runId = createRun(admin, 2026, 1);
         var created = detail(admin, runId);
 
         assertThat(created.get("run").get("periodStart").asText()).isEqualTo("2026-01-01");
         assertThat(created.get("run").get("periodEnd").asText()).isEqualTo("2026-01-31");
-        var hourlySlip = payslipOf(created, hourly);
-        assertThat(hourlySlip.get("sessionCount").asInt()).as("không tính buổi của tháng khác").isEqualTo(2);
-        assertThat(hourlySlip.get("hoursWorked").asDouble()).isEqualTo(3.5);
-        assertThat(hourlySlip.get("grossPay").asDouble()).isEqualTo(700000.0);
-        assertThat(hourlySlip.get("netPay").asDouble()).as("dưới ngưỡng khấu trừ").isEqualTo(700000.0);
+        var teachingSlip = payslipOf(created, teaching);
+        assertThat(teachingSlip.get("sessionCount").asInt()).as("không tính buổi của tháng khác").isEqualTo(2);
+        assertThat(teachingSlip.get("hoursWorked").asDouble()).isEqualTo(3.5);
+        assertThat(teachingSlip.get("grossPay").asDouble()).as("buổi dạy không đổi lương tháng").isEqualTo(12000000.0);
         var monthlySlip = payslipOf(created, monthly);
         assertThat(monthlySlip.get("paidDays").asInt()).isEqualTo(31);
         assertThat(monthlySlip.get("netPay").asDouble()).as("10.000.000 - 10,5% BHXH").isEqualTo(8950000.0);
 
-        assertThat(action(admin, runId, "submit")).isEqualTo(200);
-        assertThat(action(admin, runId, "approve")).isEqualTo(200);
+        assertThat(action(admin, runId, "finalize")).isEqualTo(200);
 
         Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             var entityIds = audit.recentActions(AuditConstants.EntityTypes.PAYROLL_RUN,
@@ -218,11 +206,11 @@ class PayrollRunAdminControllerIT {
     @Test
     void recalculatePicksUpAttendanceRecordedAfterTheRunWasCreatedAndKeepsTheAdjustment() throws Exception {
         var admin = signIn("payroll-run-admin-5@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var hourly = hourlyTeacher("recalc", "100000");
-        var classId = newClass(hourly);
-        taught(hourly, classId, LocalDate.of(2026, 3, 2), 60);
+        var teacher = monthlyTeacher("recalc", "10000000");
+        var classId = newClass(teacher);
+        taught(teacher, classId, LocalDate.of(2026, 3, 2), 60);
         var runId = createRun(admin, 2026, 3);
-        var payslipId = payslipOf(detail(admin, runId), hourly).get("id").asText();
+        var payslipId = payslipOf(detail(admin, runId), teacher).get("id").asText();
         var update = mockMvc.perform(patch(RUNS + "/" + runId + "/payslips/" + payslipId).cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
@@ -230,33 +218,33 @@ class PayrollRunAdminControllerIT {
                 .andReturn();
         assertThat(update.getResponse().getStatus()).isEqualTo(200);
 
-        taught(hourly, classId, LocalDate.of(2026, 3, 4), 60);
+        taught(teacher, classId, LocalDate.of(2026, 3, 4), 60);
         assertThat(action(admin, runId, "recalculate")).isEqualTo(200);
 
-        var slip = payslipOf(detail(admin, runId), hourly);
+        var slip = payslipOf(detail(admin, runId), teacher);
         assertThat(slip.get("sessionCount").asInt()).isEqualTo(2);
-        assertThat(slip.get("grossPay").asDouble()).isEqualTo(200000.0);
+        assertThat(slip.get("grossPay").asDouble()).isEqualTo(10000000.0);
         assertThat(slip.get("adjustment").asDouble()).isEqualTo(50000.0);
         assertThat(slip.get("note").asText()).isEqualTo("Thưởng chuyên cần");
-        assertThat(slip.get("netPay").asDouble()).isEqualTo(250000.0);
+        assertThat(slip.get("netPay").asDouble()).as("10.050.000 - 1.050.000 BHXH").isEqualTo(9000000.0);
     }
 
     @Test
-    void submittingAlwaysUsesTheLatestAttendance() throws Exception {
+    void finalizingAlwaysUsesTheLatestAttendance() throws Exception {
         var admin = signIn("payroll-run-admin-6@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var hourly = hourlyTeacher("submit-latest", "100000");
-        var classId = newClass(hourly);
-        taught(hourly, classId, LocalDate.of(2026, 4, 1), 60);
+        var teacher = monthlyTeacher("submit-latest", "10000000");
+        var classId = newClass(teacher);
+        taught(teacher, classId, LocalDate.of(2026, 4, 1), 60);
         var runId = createRun(admin, 2026, 4);
 
-        taught(hourly, classId, LocalDate.of(2026, 4, 2), 60);
-        assertThat(action(admin, runId, "submit")).isEqualTo(200);
+        taught(teacher, classId, LocalDate.of(2026, 4, 2), 60);
+        assertThat(action(admin, runId, "finalize")).isEqualTo(200);
 
-        assertThat(payslipOf(detail(admin, runId), hourly).get("sessionCount").asInt()).isEqualTo(2);
+        assertThat(payslipOf(detail(admin, runId), teacher).get("sessionCount").asInt()).isEqualTo(2);
     }
 
     @Test
-    void aTeacherWhoTaughtWithoutPayTermsBlocksSubmitUntilConfigured() throws Exception {
+    void aTeacherWhoTaughtWithoutPayTermsBlocksFinalizingUntilConfigured() throws Exception {
         var admin = signIn("payroll-run-admin-7@eduerp.local", AccessConstants.RoleCodes.ADMIN);
         monthlyTeacher("blocked-other", "10000000");
         var unpaid = newAccount("blocked-unpaid");
@@ -269,31 +257,26 @@ class PayrollRunAdminControllerIT {
         assertThat(missing.get(0).get("accountId").asText()).isEqualTo(unpaid.toString());
         assertThat(missing.get(0).get("sessionCount").asInt()).isEqualTo(1);
 
-        var blocked = mockMvc.perform(post(RUNS + "/" + runId + "/submit").cookie(admin).with(csrf())).andReturn();
+        var blocked = mockMvc.perform(post(RUNS + "/" + runId + "/finalize").cookie(admin).with(csrf())).andReturn();
         assertThat(blocked.getResponse().getStatus()).isEqualTo(409);
         assertThat(blocked.getResponse().getContentAsString()).contains("PAYROLL_MISSING_PAY_TERMS");
 
-        profile.applyPayTerms(PayType.HOURLY, null, new BigDecimal("100000"), LONG_AGO, null, 0, List.of());
+        profile.applyPayTerms(new BigDecimal("8000000"), LONG_AGO, null, 0);
         teacherProfiles.saveAndFlush(profile);
-        assertThat(action(admin, runId, "submit")).isEqualTo(200);
+        assertThat(action(admin, runId, "finalize")).isEqualTo(200);
     }
 
+    /** Đã chốt là khoá: không chốt lại, không tính lại được nữa. */
     @Test
-    void rejectSendsTheRunBackToDraftWithAVisibleReason() throws Exception {
+    void aFinalizedRunIsLocked() throws Exception {
         var admin = signIn("payroll-run-admin-2@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        monthlyTeacher("reject", "10000000");
+        monthlyTeacher("locked", "10000000");
         var runId = createRun(admin, 2026, 6);
-        assertThat(action(admin, runId, "submit")).isEqualTo(200);
+        assertThat(action(admin, runId, "finalize")).isEqualTo(200);
 
-        var rejectResult = mockMvc.perform(post(RUNS + "/" + runId + "/reject").cookie(admin).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RejectPayrollRunRequest("Sai số liệu"))))
-                .andReturn();
-        assertThat(rejectResult.getResponse().getStatus()).isEqualTo(200);
-
-        var run = detail(admin, runId).get("run");
-        assertThat(run.get("status").asText()).isEqualTo("DRAFT");
-        assertThat(run.get("rejectionReason").asText()).isEqualTo("Sai số liệu");
+        assertThat(detail(admin, runId).get("run").get("status").asText()).isEqualTo("APPROVED");
+        assertThat(action(admin, runId, "finalize")).isEqualTo(409);
+        assertThat(action(admin, runId, "recalculate")).isEqualTo(409);
     }
 
     @Test
@@ -329,13 +312,12 @@ class PayrollRunAdminControllerIT {
     }
 
     @Test
-    void refusesApprovingWithoutApprovePermission() throws Exception {
+    void refusesFinalizingWithoutApprovePermission() throws Exception {
         var admin = signIn("payroll-accountant@eduerp.local", AccessConstants.RoleCodes.ADMIN);
         var outsider = signIn("payroll-run-outsider@eduerp.local", AccessConstants.RoleCodes.TEACHER);
         monthlyTeacher("no-approve", "10000000");
         var runId = createRun(admin, 2026, 9);
-        assertThat(action(admin, runId, "submit")).isEqualTo(200);
 
-        assertThat(action(outsider, runId, "approve")).isEqualTo(403);
+        assertThat(action(outsider, runId, "finalize")).isEqualTo(403);
     }
 }

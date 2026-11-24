@@ -120,7 +120,6 @@ class PayrollSelfServiceControllerIT {
         assertThat(row.get("year").asInt()).isEqualTo(2026);
         assertThat(row.get("month").asInt()).isEqualTo(3);
         assertThat(row.get("periodEnd").asText()).isEqualTo("2026-03-31");
-        assertThat(row.get("payType").asText()).isEqualTo("MONTHLY");
         assertThat(row.get("netPay").asDouble()).as("10.000.000 - 10,5% BHXH").isEqualTo(8950000.0);
     }
 

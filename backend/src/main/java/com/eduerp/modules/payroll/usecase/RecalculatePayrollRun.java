@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Đọc lại điều khoản lương và điểm danh sau khi có sửa đổi. Chỉ kỳ nháp: kỳ đã gửi duyệt giữ nguyên số liệu. */
+/** Đọc lại điều khoản lương và điểm danh sau khi có sửa đổi. Chỉ kỳ nháp: kỳ đã chốt giữ nguyên số liệu. */
 @Service
 public class RecalculatePayrollRun {
 

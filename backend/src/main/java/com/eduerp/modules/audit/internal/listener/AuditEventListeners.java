@@ -182,6 +182,13 @@ class AuditEventListeners {
     }
 
     @ApplicationModuleListener
+    void on(TeachersEvents.TeacherLastWorkDateCorrected event) {
+        auditLogs.save(new AuditLog(event.actorAccountId(), AuditConstants.Actions.TEACHER_LAST_WORK_DATE_CORRECT,
+                AuditConstants.EntityTypes.TEACHER_PROFILE, event.teacherProfileId().toString(),
+                event.actorBranchId()));
+    }
+
+    @ApplicationModuleListener
     void on(PayrollEvents.PayslipPaid event) {
         auditLogs.save(new AuditLog(event.actorAccountId(), AuditConstants.Actions.PAYSLIP_PAY,
                 AuditConstants.EntityTypes.PAYSLIP, event.payslipId().toString(), event.actorBranchId()));

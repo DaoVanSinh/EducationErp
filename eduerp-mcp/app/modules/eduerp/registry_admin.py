@@ -72,7 +72,7 @@ ACADEMIC_ADMIN_ENDPOINTS: tuple[EndpointSpec, ...] = (
     endpoint(
         "teachers.leave", "teacher", "POST", "/api/teachers/profiles/{profileId}/leave",
         (C.Resources.TEACHER, C.Actions.UPDATE, _BRANCH),
-        "Cho giáo viên nghỉ từ lastWorkDate; bị chặn khi còn lớp mở, dừng lương tháng, tài khoản vẫn xem được dữ liệu của mình.",
+        "Cho giáo viên nghỉ từ lastWorkDate; bị chặn khi còn lớp mở, dừng lương tháng, tài khoản vẫn xem được dữ liệu của mình. Gọi lại với người đã nghỉ là sửa ngày làm việc cuối; kỳ lương đã duyệt không tự đổi.",
         body_fields=("lastWorkDate",),
     ),
     endpoint(
@@ -187,12 +187,11 @@ PAYROLL_ADMIN_ENDPOINTS: tuple[EndpointSpec, ...] = (
     endpoint(
         "teachers.update_pay", "payroll", "PUT", "/api/teachers/profiles/{profileId}/pay", _PAYROLL_UPDATE,
         (
-            "Thiết lập hoặc sửa mức lương của giáo viên; payType: MONTHLY (cần monthlySalary) hoặc "
-            "HOURLY (cần hourlyRate, không có thử việc, người phụ thuộc, phụ cấp)."
+            "Thiết lập hoặc sửa lương tháng của giáo viên: monthlySalary (bắt buộc, lớn hơn 0), workStartDate, "
+            "probationEndDate (bỏ trống nếu không thử việc), dependentCount."
         ),
         body_fields=(
-            "payType", "monthlySalary", "hourlyRate", "workStartDate", "probationEndDate", "dependentCount",
-            "allowances",
+            "monthlySalary", "workStartDate", "probationEndDate", "dependentCount",
         ),
     ),
     endpoint(
@@ -215,32 +214,26 @@ PAYROLL_ADMIN_ENDPOINTS: tuple[EndpointSpec, ...] = (
         "Tính lại kỳ lương nháp từ mức lương và điểm danh hiện tại; giữ nguyên thưởng/điều chỉnh.",
     ),
     endpoint(
-        "payroll_runs.submit", "payroll", "POST", "/api/payroll/runs/{runId}/submit", _PAYROLL_UPDATE,
-        "Gửi kỳ lương đi duyệt; chỉ được sau khi hết tháng và mọi giáo viên đã dạy đều có mức lương.",
-    ),
-    endpoint(
-        "payroll_runs.approve", "payroll", "POST", "/api/payroll/runs/{runId}/approve", _PAYROLL_APPROVE,
-        "Duyệt kỳ lương; phiếu chuyển xuống chi nhánh chủ quản của giáo viên để chi trả.",
+        "payroll_runs.finalize", "payroll", "POST", "/api/payroll/runs/{runId}/finalize", _PAYROLL_APPROVE,
+        (
+            "Chốt kỳ lương (Tạo → Chốt → Trả): tính lại lần cuối rồi khoá; chỉ được sau khi hết tháng và mọi "
+            "giáo viên đã dạy đều có mức lương. Phiếu chuyển xuống chi nhánh chủ quản của giáo viên để chi trả."
+        ),
     ),
     endpoint(
         "branch_payslips.list", "payroll", "GET", "/api/payroll/branch-payslips", _BRANCH_PAYSLIP_READ,
-        "Phiếu lương đã duyệt để chi trả; lọc branchId, year, month, paid. Admin chi nhánh chỉ thấy chi nhánh mình.",
+        "Phiếu lương của kỳ đã chốt để chi trả; lọc branchId, year, month, paid. Admin chi nhánh chỉ thấy chi nhánh mình.",
         query_params=("page", "size", "branchId", "year", "month", "paid"),
     ),
     endpoint(
         "branch_payslips.pay", "payroll", "POST", "/api/payroll/branch-payslips/{payslipId}/pay", _BRANCH_PAYSLIP_PAY,
-        "Đánh dấu đã trả đủ một phiếu; method: CASH hoặc BANK_TRANSFER; số tiền đã chốt lúc duyệt, không sửa được.",
+        "Đánh dấu đã trả đủ một phiếu; method: CASH hoặc BANK_TRANSFER; số tiền đã chốt cùng kỳ lương, không sửa được.",
         body_fields=("paidOn", "method", "note"),
     ),
     endpoint(
         "branch_payslips.undo_payment", "payroll", "POST", "/api/payroll/branch-payslips/{payslipId}/undo-payment",
         _PAYROLL_UPDATE,
         "Huỷ đánh dấu đã trả nhầm, chỉ admin gốc, bắt buộc reason.",
-        body_fields=("reason",),
-    ),
-    endpoint(
-        "payroll_runs.reject", "payroll", "POST", "/api/payroll/runs/{runId}/reject", _PAYROLL_APPROVE,
-        "Từ chối kỳ lương, kèm lý do.",
         body_fields=("reason",),
     ),
 )

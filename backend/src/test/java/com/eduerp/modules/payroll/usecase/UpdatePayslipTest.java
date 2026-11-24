@@ -35,8 +35,8 @@ class UpdatePayslipTest {
         ReflectionTestUtils.setField(run, "id", runId);
     }
 
-    private Payslip givenHourlyPayslip(long grossPay) {
-        var payslip = PayslipFixtures.hourly(run, UUID.randomUUID(), grossPay, 10);
+    private Payslip givenPayslip(long grossPay) {
+        var payslip = PayslipFixtures.withoutDeductions(run, UUID.randomUUID(), grossPay);
         when(payslips.findById(payslipId)).thenReturn(Optional.of(payslip));
         return payslip;
     }
@@ -48,19 +48,19 @@ class UpdatePayslipTest {
 
     @Test
     void anAdjustmentChangesIncomeSoTheTaxIsRecalculated() {
-        var payslip = givenHourlyPayslip(4_900_000);
+        var payslip = givenPayslip(20_000_000);
 
         update(runId, "200000", " Thưởng lớp đông ");
 
         assertThat(payslip.getAdjustment()).isEqualByComparingTo("200000");
         assertThat(payslip.getNote()).isEqualTo("Thưởng lớp đông");
-        assertThat(payslip.getIncomeTaxWithheld()).as("10% x 5.100.000").isEqualByComparingTo("510000");
-        assertThat(payslip.getNetPay()).isEqualByComparingTo("4590000");
+        assertThat(payslip.getIncomeTaxWithheld()).as("5% x (20.200.000 - 15.500.000)").isEqualByComparingTo("235000");
+        assertThat(payslip.getNetPay()).isEqualByComparingTo("19965000");
     }
 
     @Test
     void clearingTheAdjustmentDoesNotNeedANote() {
-        var payslip = givenHourlyPayslip(4_900_000);
+        var payslip = givenPayslip(4_900_000);
 
         update(runId, "0", null);
 
@@ -69,29 +69,29 @@ class UpdatePayslipTest {
 
     @Test
     void anAdjustmentWithoutAReasonIsRefused() {
-        givenHourlyPayslip(4_900_000);
+        givenPayslip(4_900_000);
 
         assertThatThrownBy(() -> update(runId, "200000", "  ")).isInstanceOf(AppValidationException.class);
     }
 
     @Test
     void aDeductionMakingNetPayNegativeIsRefused() {
-        givenHourlyPayslip(1_000_000);
+        givenPayslip(1_000_000);
 
         assertThatThrownBy(() -> update(runId, "-1000001", "Trừ tạm ứng")).isInstanceOf(AppValidationException.class);
     }
 
     @Test
     void aPayslipOfAnotherRunIsNotFound() {
-        givenHourlyPayslip(1_000_000);
+        givenPayslip(1_000_000);
 
         assertThatThrownBy(() -> update(UUID.randomUUID(), "0", null)).isInstanceOf(PayslipNotFoundException.class);
     }
 
     @Test
     void refusesOnceTheRunLeftDraft() {
-        givenHourlyPayslip(1_000_000);
-        run.submitForApproval();
+        givenPayslip(1_000_000);
+        run.approve();
 
         assertThatThrownBy(() -> update(runId, "0", null)).isInstanceOf(PayrollRunNotEditableException.class);
     }

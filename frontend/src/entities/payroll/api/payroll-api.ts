@@ -7,7 +7,6 @@ import {
   type BranchPayslipFilters,
   type CreatePayrollRunPayload,
   type MarkPayslipPaidPayload,
-  type RejectPayrollRunPayload,
   type UndoPayslipPaymentPayload,
   type UpdatePayslipPayload,
 } from "@/entities/payroll/model/payroll-schema";
@@ -20,12 +19,12 @@ const myPayslipPageSchema = pageResponseSchema(myPayslipSchema);
 const branchPayslipPageSchema = pageResponseSchema(branchPayslipSchema);
 
 export const payslipApi = {
-  /** Phiếu lương CỦA CHÍNH người gọi, chỉ từ kỳ đã duyệt - không cần quyền READ_PAYROLL. */
+  /** Phiếu lương CỦA CHÍNH người gọi, chỉ từ kỳ đã chốt - không cần quyền READ_PAYROLL. */
   async listMyPayslips(page: number, size: number) {
     return myPayslipPageSchema.parse(await apiClient.get<unknown>(API_ROUTE.payroll.myPayslips, { page, size }));
   },
 
-  /** Phiếu đã duyệt để chi trả: admin chi nhánh luôn bị backend ép về chi nhánh của mình. */
+  /** Phiếu của kỳ đã chốt để chi trả: admin chi nhánh luôn bị backend ép về chi nhánh của mình. */
   async listBranchPayslips(page: number, size: number, filters: BranchPayslipFilters) {
     return branchPayslipPageSchema.parse(
       await apiClient.get<unknown>(API_ROUTE.payroll.branchPayslips, { page, size, ...filters }),
@@ -65,15 +64,8 @@ export const payrollRunApi = {
     await apiClient.post<void>(API_ROUTE.payroll.runRecalculate(runId));
   },
 
-  async submitForApproval(runId: string): Promise<void> {
-    await apiClient.post<void>(API_ROUTE.payroll.runSubmit(runId));
-  },
-
-  async approvePayrollRun(runId: string): Promise<void> {
-    await apiClient.post<void>(API_ROUTE.payroll.runApprove(runId));
-  },
-
-  async rejectPayrollRun(runId: string, payload: RejectPayrollRunPayload): Promise<void> {
-    await apiClient.post<void>(API_ROUTE.payroll.runReject(runId), payload);
+  /** Chốt kỳ: bước 2 của Tạo → Chốt → Trả. */
+  async finalizePayrollRun(runId: string): Promise<void> {
+    await apiClient.post<void>(API_ROUTE.payroll.runFinalize(runId));
   },
 } as const;

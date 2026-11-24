@@ -213,7 +213,7 @@ export const ACCESS_RULE = {
     action: ACTION.approve,
     scope: PERMISSION_SCOPE.organization,
   },
-  /** Phiếu đã duyệt theo chi nhánh: admin chi nhánh xem và đánh dấu đã trả, không thấy kỳ lương. */
+  /** Phiếu của kỳ đã chốt theo chi nhánh: admin chi nhánh xem và đánh dấu đã trả, không thấy kỳ lương. */
   readBranchPayslips: {
     resource: RESOURCE.payroll,
     action: ACTION.read,

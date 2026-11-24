@@ -1,6 +1,7 @@
--- Dữ liệu demo cho buổi xem tiến độ: chi nhánh, giáo viên + mức lương, học viên, khoá học, lớp ở đủ trạng
--- thái, ghi danh, hoá đơn + thanh toán + combo, điểm danh, điểm, bài tập/mini-test, mini-task + lượt làm,
--- nhật ký đăng nhập. Mọi ngày tháng tính theo "hôm nay" lúc chạy nên chạy lại vào hôm khác vẫn hợp lý.
+-- Dữ liệu demo vừa phải để test từng vai trò: 3 chi nhánh (mỗi chi nhánh 1 quản trị), 6 giáo viên + lương
+-- tháng, 36 học viên, 5 khoá học, 7 lớp (đã kết thúc / đang học / chờ khai giảng), ghi danh, hoá đơn +
+-- thanh toán + combo, điểm danh, điểm, bài tập/mini-test, mini-task + lượt làm, nhật ký đăng nhập.
+-- Mọi ngày tháng tính theo "hôm nay" lúc chạy nên chạy lại vào hôm khác vẫn hợp lý.
 --
 -- Biến psql bắt buộc: mailbox - một hộp thư Gmail thật. Mọi tài khoản demo dùng địa chỉ dạng
 --   <tên>+gv01@gmail.com, <tên>+hv001@gmail.com ... Gmail giao các địa chỉ có "+" về CHÍNH hộp thư đó,
@@ -62,25 +63,20 @@ SELECT ref, (SELECT id FROM pool WHERE k = ((ref - 1) % total) + 1) AS id
 FROM generate_series(1, 3) ref, (SELECT max(total) AS total FROM pool) t;
 
 -- ---------------------------------------------------------------------------------------------------
--- 2. Giáo viên (12) + hồ sơ + môn dạy + mức lương
+-- 2. Giáo viên (6, mỗi chi nhánh 2) + hồ sơ + môn dạy + lương tháng
+--    branch_ref: 1 = Hà Nội, 2 = Thái Bình, 3 = Hồ Chí Minh (thứ tự của sd_branch ở trên).
 -- ---------------------------------------------------------------------------------------------------
 CREATE TEMP TABLE sd_teacher_src (
     n int, tag text, full_name text, branch_ref int, phone text, bio text, subjects text[],
-    pay_type text, monthly_salary numeric, hourly_rate numeric, months_ago int, probation boolean
+    monthly_salary numeric, months_ago int, probation boolean
 ) ON COMMIT DROP;
 INSERT INTO sd_teacher_src VALUES
- (1,  'gv01', 'Nguyễn Thu Hương',  1, '0912345601', '8 năm dạy tiếng Anh giao tiếp, IELTS 8.0.',            ARRAY['Tiếng Anh giao tiếp','IELTS'], 'MONTHLY', 15000000, NULL, 30, false),
- (2,  'gv02', 'Trần Minh Quân',    1, '0912345602', 'Thạc sĩ TESOL, chuyên luyện thi IELTS.',                ARRAY['IELTS'],                       'MONTHLY', 16000000, NULL, 26, false),
- (3,  'gv03', 'Lê Hoàng Nam',      2, '0912345603', 'TOEIC 970, 5 năm luyện thi TOEIC cho sinh viên.',       ARRAY['TOEIC'],                       'MONTHLY', 12000000, NULL, 20, false),
- (4,  'gv04', 'Phạm Ngọc Ánh',     3, '0912345604', 'Chứng chỉ TKT, dạy tiếng Anh thiếu nhi Cambridge.',     ARRAY['Tiếng Anh thiếu nhi'],         'MONTHLY', 11000000, NULL, 18, false),
- (5,  'gv05', 'Vũ Đức Thắng',      2, '0912345605', 'Giáo viên Toán THCS, ôn thi vào lớp 10.',               ARRAY['Toán'],                        'MONTHLY', 10000000, NULL, 1,  true),
- (6,  'gv06', 'Đặng Thị Mai',      1, '0912345606', 'Cử nhân Ngôn ngữ Trung, HSK 6.',                        ARRAY['Tiếng Trung'],                 'MONTHLY', 11500000, NULL, 14, false),
- (7,  'gv07', 'Bùi Khánh Linh',    3, '0912345607', 'Du học sinh Nhật Bản, JLPT N1.',                        ARRAY['Tiếng Nhật'],                  'MONTHLY', 11500000, NULL, 1,  true),
- (8,  'gv08', 'Hoàng Gia Bảo',     2, '0912345608', 'Cộng tác viên luyện đề IELTS/TOEIC cuối tuần.',         ARRAY['IELTS','TOEIC'],               'HOURLY', NULL, 350000, 10, false),
- (9,  'gv09', 'Đỗ Phương Thảo',    1, '0912345609', 'Dạy tiếng Anh giao tiếp cho người đi làm.',             ARRAY['Tiếng Anh giao tiếp'],         'HOURLY', NULL, 250000, 8,  false),
- (10, 'gv10', 'Ngô Quang Huy',     1, '0912345610', 'Giáo viên Toán trường THCS, dạy thêm buổi tối.',        ARRAY['Toán'],                        'HOURLY', NULL, 220000, 6,  false),
- (11, 'gv11', 'David Miller',      3, '0912345611', 'Giáo viên bản ngữ (Anh), CELTA, phụ trách Speaking.',   ARRAY['IELTS','Tiếng Anh giao tiếp'], 'HOURLY', NULL, 450000, 12, false),
- (12, 'gv12', 'Sarah Johnson',     3, '0912345612', 'Giáo viên bản ngữ (Mỹ), dạy phát âm và giao tiếp.',     ARRAY['Tiếng Anh giao tiếp'],         'HOURLY', NULL, 400000, 9,  false);
+ (1, 'gv01', 'Nguyễn Thu Hương', 1, '0912345601', '8 năm dạy tiếng Anh giao tiếp, IELTS 8.0.',      ARRAY['Tiếng Anh giao tiếp','IELTS'], 15000000, 30, false),
+ (2, 'gv02', 'Trần Minh Quân',   1, '0912345602', 'Thạc sĩ TESOL, chuyên luyện thi IELTS.',          ARRAY['IELTS'],                       16000000, 26, false),
+ (3, 'gv03', 'Lê Hoàng Nam',     3, '0912345603', 'TOEIC 970, 5 năm luyện thi TOEIC cho sinh viên.', ARRAY['TOEIC'],                       12000000, 20, false),
+ (4, 'gv04', 'Đặng Thị Mai',     3, '0912345604', 'Cử nhân Ngôn ngữ Trung, HSK 6.',                  ARRAY['Tiếng Trung'],                 11500000, 14, false),
+ (5, 'gv05', 'Vũ Đức Thắng',     2, '0912345605', 'Giáo viên Toán THCS, ôn thi vào lớp 10.',         ARRAY['Toán'],                        10000000, 1,  true),
+ (6, 'gv06', 'Đỗ Phương Thảo',   2, '0912345606', 'Dạy tiếng Anh giao tiếp cho người đi làm.',       ARRAY['Tiếng Anh giao tiếp'],         8500000,  8,  false);
 
 INSERT INTO accounts (id, email, password_hash, full_name, status, home_branch_id, last_login)
 SELECT pg_temp.did(2, t.n), c.mail_local || '+' || t.tag || '@' || c.mail_domain, c.pw_hash, t.full_name,
@@ -90,47 +86,42 @@ FROM sd_teacher_src t CROSS JOIN sd_ctx c JOIN sd_branch b ON b.ref = t.branch_r
 INSERT INTO account_roles (account_id, role_id)
 SELECT pg_temp.did(2, t.n), (SELECT id FROM roles WHERE code = 'TEACHER') FROM sd_teacher_src t;
 
-INSERT INTO teacher_profiles (id, account_id, phone, bio, active, pay_type, monthly_salary, hourly_rate,
+INSERT INTO teacher_profiles (id, account_id, phone, bio, active, monthly_salary,
                               work_start_date, probation_end_date, dependent_count)
-SELECT pg_temp.did(4, t.n), pg_temp.did(2, t.n), t.phone, t.bio, true, t.pay_type, t.monthly_salary, t.hourly_rate,
+SELECT pg_temp.did(4, t.n), pg_temp.did(2, t.n), t.phone, t.bio, true, t.monthly_salary,
        (date_trunc('month', c.today - make_interval(months => t.months_ago)))::date,
        CASE WHEN t.probation THEN (c.today - make_interval(months => t.months_ago) + interval '2 months')::date END,
-       CASE WHEN t.pay_type = 'MONTHLY' THEN t.n % 3 ELSE 0 END
+       t.n % 3
 FROM sd_teacher_src t CROSS JOIN sd_ctx c;
 
 INSERT INTO teacher_profile_subjects (teacher_profile_id, subject)
 SELECT pg_temp.did(4, t.n), s FROM sd_teacher_src t, unnest(t.subjects) s;
 
-INSERT INTO teacher_allowances (teacher_profile_id, name, amount)
-SELECT pg_temp.did(4, t.n), a.name, a.amount
-FROM sd_teacher_src t
-CROSS JOIN (VALUES ('Phụ cấp ăn trưa', 730000), ('Phụ cấp xăng xe', 400000)) a(name, amount)
-WHERE t.pay_type = 'MONTHLY';
-
 -- Quản trị chi nhánh demo: mỗi chi nhánh một người, phạm vi BRANCH.
 INSERT INTO accounts (id, email, password_hash, full_name, status, home_branch_id, last_login)
 SELECT pg_temp.did(25, b.ref), c.mail_local || '+qtcn' || b.ref || '@' || c.mail_domain, c.pw_hash,
-       'Quản trị chi nhánh ' || b.ref, 'ACTIVE', b.id, now() - interval '2 days'
-FROM sd_branch b CROSS JOIN sd_ctx c;
+       'Quản trị chi nhánh ' || btrim(br.name), 'ACTIVE', b.id, now() - interval '2 days'
+FROM sd_branch b CROSS JOIN sd_ctx c JOIN branches br ON br.id = b.id;
 
 INSERT INTO account_roles (account_id, role_id)
 SELECT pg_temp.did(25, b.ref), (SELECT id FROM roles WHERE code = 'BRANCH_ADMIN') FROM sd_branch b;
 
--- ref giáo viên của lớp: 1..12 = giáo viên demo; 101, 102 = giáo viên THẬT đang có trong hệ thống (để
+-- ref giáo viên của lớp: 1..6 = giáo viên demo; 101, 102 = giáo viên THẬT đang có trong hệ thống (để
 -- đăng nhập bằng tài khoản thật cũng thấy lớp có dữ liệu). Thiếu giáo viên thật thì dùng giáo viên demo.
+-- Giáo viên thật chưa có lương vẫn được phân lớp: admin thiết lập lương cho họ khi test kỳ lương.
 CREATE TEMP TABLE sd_teacher (ref int PRIMARY KEY, account_id uuid) ON COMMIT DROP;
-INSERT INTO sd_teacher SELECT n, pg_temp.did(2, n) FROM generate_series(1, 12) n;
+INSERT INTO sd_teacher SELECT n, pg_temp.did(2, n) FROM sd_teacher_src;
 INSERT INTO sd_teacher
 SELECT 100 + row_number() OVER (ORDER BY a.email), a.id
 FROM accounts a JOIN account_roles ar ON ar.account_id = a.id JOIN roles r ON r.id = ar.role_id
 JOIN teacher_profiles tp ON tp.account_id = a.id
--- Chỉ giáo viên phân công được: đang làm việc, đã có lương, có chi nhánh chủ quản.
+-- Chỉ giáo viên đang làm việc và có chi nhánh chủ quản (lớp nằm ở chi nhánh chủ quản của giáo viên).
 WHERE r.code = 'TEACHER' AND a.status = 'ACTIVE' AND a.id::text NOT LIKE 'de30%'
-  AND tp.active AND tp.pay_type IS NOT NULL AND a.home_branch_id IS NOT NULL;
-INSERT INTO sd_teacher VALUES (101, pg_temp.did(2, 1)), (102, pg_temp.did(2, 10)) ON CONFLICT (ref) DO NOTHING;
+  AND tp.active AND a.home_branch_id IS NOT NULL;
+INSERT INTO sd_teacher VALUES (101, pg_temp.did(2, 1)), (102, pg_temp.did(2, 2)) ON CONFLICT (ref) DO NOTHING;
 
 -- ---------------------------------------------------------------------------------------------------
--- 3. Học viên (150) + hồ sơ
+-- 3. Học viên (36) + hồ sơ. hv01-13 Hà Nội, hv14-25 Hồ Chí Minh, hv26-36 Thái Bình; hv36 bị khoá tài khoản.
 -- ---------------------------------------------------------------------------------------------------
 CREATE TEMP TABLE sd_student ON COMMIT DROP AS
 SELECT n,
@@ -140,15 +131,15 @@ SELECT n,
                         'Mai','Minh','Nam','Ngân','Nhi','Phúc','Quân','Quỳnh','Sơn','Tâm','Thảo','Trang','Tú','Vy','Yến'])[(n * 11) % 30 + 1]
            AS full_name,
        'hv' || lpad(n::text, 3, '0') AS tag,
-       (n % 3) + 1 AS branch_ref,
+       CASE WHEN n <= 13 THEN 1 WHEN n <= 25 THEN 3 ELSE 2 END AS branch_ref,
        (date '2001-01-01' + ((n * 97) % 3650))::date AS date_of_birth,
        '09' || lpad(((n * 7919) % 100000000)::text, 8, '0') AS phone,
        (ARRAY['Facebook','Website','Người quen giới thiệu','TikTok','Zalo','Tờ rơi','Hội thảo tại trường'])[(n % 7) + 1] AS source_channel
-FROM generate_series(1, 150) n;
+FROM generate_series(1, 36) n;
 
 INSERT INTO accounts (id, email, password_hash, full_name, status, home_branch_id, last_login)
 SELECT pg_temp.did(3, s.n), c.mail_local || '+' || s.tag || '@' || c.mail_domain, c.pw_hash, s.full_name,
-       CASE WHEN s.n > 147 THEN 'DISABLED' ELSE 'ACTIVE' END, b.id,
+       CASE WHEN s.n > 35 THEN 'DISABLED' ELSE 'ACTIVE' END, b.id,
        now() - make_interval(days => 8 + pg_temp.rnd('act' || s.n) % 40)
 FROM sd_student s CROSS JOIN sd_ctx c JOIN sd_branch b ON b.ref = s.branch_ref;
 
@@ -156,23 +147,20 @@ INSERT INTO account_roles (account_id, role_id)
 SELECT pg_temp.did(3, s.n), (SELECT id FROM roles WHERE code = 'STUDENT') FROM sd_student s;
 
 INSERT INTO student_profiles (id, account_id, date_of_birth, phone, source_channel, active)
-SELECT pg_temp.did(5, s.n), pg_temp.did(3, s.n), s.date_of_birth, s.phone, s.source_channel, s.n <= 147
+SELECT pg_temp.did(5, s.n), pg_temp.did(3, s.n), s.date_of_birth, s.phone, s.source_channel, s.n <= 35
 FROM sd_student s;
 
 -- ---------------------------------------------------------------------------------------------------
--- 4. Khoá học (8) + cột điểm theo trọng số
+-- 4. Khoá học (5) + cột điểm theo trọng số
 -- ---------------------------------------------------------------------------------------------------
 CREATE TEMP TABLE sd_course (n int, code text, name text, description text, sessions int, fee numeric, subject text)
     ON COMMIT DROP;
 INSERT INTO sd_course VALUES
  (1, 'GTCB',     'Tiếng Anh giao tiếp cơ bản',     'Phản xạ nói các tình huống hằng ngày, phát âm chuẩn IPA.',            36, 4500000, 'eng'),
  (2, 'IELTS-F',  'IELTS Foundation 4.0 - 5.0',      'Nền tảng 4 kỹ năng, làm quen dạng đề IELTS.',                        48, 8000000, 'ielts'),
- (3, 'IELTS-I',  'IELTS Intermediate 5.5 - 6.5',    'Chiến lược làm bài và luyện đề, chữa Writing/Speaking 1-1.',          48, 9500000, 'ielts'),
- (4, 'TOEIC-450','Luyện thi TOEIC 450+',            'Ngữ pháp trọng tâm và chiến thuật 7 phần thi Listening & Reading.',  40, 5500000, 'toeic'),
- (5, 'KIDS-ST',  'Tiếng Anh thiếu nhi Starters',    'Giáo trình Cambridge Starters cho học sinh 6-9 tuổi.',              32, 3600000, 'kids'),
- (6, 'HSK1',     'Tiếng Trung HSK 1',               'Pinyin, 150 từ vựng và ngữ pháp HSK 1.',                            30, 4000000, 'hsk'),
- (7, 'JLPT-N5',  'Tiếng Nhật JLPT N5',              'Bảng chữ cái, 800 từ vựng, ngữ pháp N5.',                           40, 4800000, 'jlpt'),
- (8, 'TOAN10',   'Toán ôn thi vào lớp 10',          'Hệ thống kiến thức đại số, hình học lớp 9 và luyện đề.',            30, 3000000, 'math');
+ (3, 'TOEIC-450','Luyện thi TOEIC 450+',            'Ngữ pháp trọng tâm và chiến thuật 7 phần thi Listening & Reading.',  40, 5500000, 'toeic'),
+ (4, 'HSK1',     'Tiếng Trung HSK 1',               'Pinyin, 150 từ vựng và ngữ pháp HSK 1.',                            30, 4000000, 'hsk'),
+ (5, 'TOAN10',   'Toán ôn thi vào lớp 10',          'Hệ thống kiến thức đại số, hình học lớp 9 và luyện đề.',            30, 3000000, 'math');
 
 INSERT INTO courses (id, code, name, description, standard_session_count, tuition_fee, active)
 SELECT pg_temp.did(6, n), code, name, description, sessions, fee, true FROM sd_course;
@@ -192,38 +180,28 @@ INSERT INTO course_grade_columns (id, course_id, name, weight_percent, max_score
 SELECT id, pg_temp.did(6, course_n), name, weight, max_score, ord FROM sd_grade_column;
 
 -- ---------------------------------------------------------------------------------------------------
--- 5. Lớp (20) ở đủ trạng thái + lịch học
+-- 5. Lớp (7) + lịch học. Mỗi chi nhánh mở lớp cho 2 khoá:
+--    Hà Nội      : IELTS-F đã kết thúc, GTCB đang học, IELTS-F chờ khai giảng
+--    Hồ Chí Minh : TOEIC đang học, HSK1 đang học (học viên hv19-21 học cả hai lớp -> có combo)
+--    Thái Bình   : Toán 10 chờ khai giảng, GTCB chờ khai giảng
+--    Lớp nằm ở chi nhánh chủ quản của giáo viên. teacher_ref 101/102 = giáo viên thật (đều ở Hà Nội).
+--    first_hv..last_hv: học viên demo của lớp. Giờ học chọn để không ai bị trùng lịch (cuối file kiểm tra lại).
 -- ---------------------------------------------------------------------------------------------------
 CREATE TEMP TABLE sd_class_src (
     n int, code text, course_n int, branch_ref int, teacher_ref int, status text, start_off int,
-    days text[], start_time time, end_time time, max_seats int, min_seats int, enroll_count int, duration int
+    days text[], start_time time, end_time time, max_seats int, min_seats int, first_hv int, last_hv int, duration int
 ) ON COMMIT DROP;
 INSERT INTO sd_class_src VALUES
- -- Đã kết thúc
- (1,  'GTCB-K01',     1, 1, 1,   'COMPLETED',   -150, ARRAY['MON','WED'], '18:00', '19:30', 18, 8, 14, 84),
- (2,  'IELTSF-K01',   2, 1, 2,   'COMPLETED',   -140, ARRAY['TUE','THU'], '18:00', '20:00', 16, 6, 12, 98),
- (3,  'TOEIC-K01',    4, 2, 3,   'COMPLETED',   -130, ARRAY['SAT','SUN'], '08:00', '10:00', 20, 8, 15, 84),
- (4,  'KIDS-K01',     5, 3, 4,   'COMPLETED',   -120, ARRAY['SAT','SUN'], '09:00', '10:30', 15, 6, 11, 84),
- (5,  'TOAN10-K01',   8, 2, 5,   'COMPLETED',   -110, ARRAY['MON','FRI'], '19:00', '20:30', 20, 8, 16, 77),
- -- Đang học
- -- Giờ học được chọn để không học viên hay giáo viên nào bị trùng lịch (cuối file có kiểm tra lại).
- (6,  'GTCB-K02',     1, 1, 101, 'IN_PROGRESS',  -42, ARRAY['MON','WED'], '20:00', '21:30', 18, 8, 13, 126),
- (7,  'IELTSF-K02',   2, 1, 2,   'IN_PROGRESS',  -49, ARRAY['TUE','THU'], '15:00', '17:00', 16, 6, 14, 168),
- (8,  'IELTSI-K01',   3, 3, 11,  'IN_PROGRESS',  -35, ARRAY['TUE','FRI'], '19:30', '21:30', 14, 6, 10, 168),
- (9,  'TOEIC-K02',    4, 2, 8,   'IN_PROGRESS',  -28, ARRAY['SAT','SUN'], '08:00', '10:00', 20, 8, 15, 140),
- (10, 'KIDS-K02',     5, 3, 4,   'IN_PROGRESS',  -21, ARRAY['SAT','SUN'], '09:00', '10:30', 15, 6, 12, 112),
- (11, 'HSK1-K01',     6, 1, 6,   'IN_PROGRESS',  -56, ARRAY['TUE','THU'], '18:00', '19:30', 15, 6, 11, 105),
- (12, 'JLPT-K01',     7, 3, 7,   'IN_PROGRESS',  -35, ARRAY['MON','THU'], '18:30', '20:00', 15, 6,  9, 140),
- (13, 'TOAN10-K02',   8, 2, 102, 'IN_PROGRESS',  -14, ARRAY['TUE','SAT'], '19:00', '20:30', 20, 8, 17, 105),
- (14, 'GTCB-K03',     1, 3, 12,  'IN_PROGRESS',  -28, ARRAY['WED','FRI'], '18:00', '19:30', 18, 8, 12, 126),
- (15, 'IELTSF-K03',   2, 2, 1,   'IN_PROGRESS',  -21, ARRAY['MON','WED'], '15:00', '17:00', 16, 6, 13, 168),
- -- Đang tuyển sinh
- (16, 'GTCB-K04',     1, 1, 9,   'ENROLLING',      7, ARRAY['TUE','THU'], '17:30', '19:00', 18, 6,  7, 126),
- (17, 'IELTSI-K02',   3, 1, 2,   'ENROLLING',     14, ARRAY['SAT','SUN'], '14:00', '16:00', 14, 6,  5, 168),
- (18, 'HSK1-K02',     6, 3, 6,   'ENROLLING',     10, ARRAY['MON','WED'], '19:00', '20:30', 15, 6,  4, 105),
- (19, 'TOAN10-K03',   8, 1, 10,  'ENROLLING',     21, ARRAY['SAT','SUN'], '08:00', '09:30', 20, 8,  9, 105),
- -- Đã huỷ (không đủ sĩ số tối thiểu)
- (20, 'JLPT-K02',     7, 2, 7,   'CANCELLED',    -10, ARRAY['TUE','FRI'], '18:30', '20:00', 15, 8,  3, 140);
+ (1, 'IELTSF-K01', 2, 1, 2,   'COMPLETED',   -140, ARRAY['TUE','THU'], '18:00', '20:00', 16, 6,  1,  8,  98),
+ (2, 'GTCB-K01',   1, 1, 101, 'IN_PROGRESS',  -42, ARRAY['MON','WED'], '18:00', '19:30', 18, 6,  5, 12, 126),
+ (3, 'IELTSF-K02', 2, 1, 102, 'ENROLLING',     10, ARRAY['SAT','SUN'], '14:00', '16:00', 16, 6,  9, 13, 168),
+ (4, 'TOEIC-K01',  3, 3, 3,   'IN_PROGRESS',  -28, ARRAY['SAT','SUN'], '08:00', '10:00', 20, 6, 14, 21, 140),
+ (5, 'HSK1-K01',   4, 3, 4,   'IN_PROGRESS',  -56, ARRAY['TUE','THU'], '18:00', '19:30', 15, 6, 19, 25, 105),
+ (6, 'TOAN10-K01', 5, 2, 5,   'ENROLLING',      7, ARRAY['MON','FRI'], '19:00', '20:30', 20, 6, 26, 31, 105),
+ (7, 'GTCB-K02',   1, 2, 6,   'ENROLLING',     14, ARRAY['TUE','THU'], '17:30', '19:00', 18, 6, 30, 35, 126);
+
+ALTER TABLE sd_class_src ADD COLUMN enroll_count int;
+UPDATE sd_class_src SET enroll_count = last_hv - first_hv + 1;
 
 CREATE TEMP TABLE sd_class ON COMMIT DROP AS
 SELECT s.*, pg_temp.did(8, s.n) AS id, c.subject, c.fee, t.account_id AS teacher_id,
@@ -254,17 +232,17 @@ SELECT pg_temp.did(9, c.n * 10 + d.k), c.id, d.day, c.start_time, c.end_time
 FROM sd_class c CROSS JOIN LATERAL unnest(c.days) WITH ORDINALITY d(day, k);
 
 -- ---------------------------------------------------------------------------------------------------
--- 6. Ghi danh: học viên demo + học viên THẬT (vào 1 lớp đã học xong và 2 lớp đang học)
+-- 6. Ghi danh: học viên demo + học viên THẬT (vào 1 lớp đã học xong và 1 lớp đang học, đều ở Hà Nội)
 -- ---------------------------------------------------------------------------------------------------
 CREATE TEMP TABLE sd_enroll_src ON COMMIT DROP AS
-SELECT c.n AS class_n, pg_temp.did(5, ((c.n * 37 + i * 13) % 150) + 1) AS student_profile_id, i AS seq
+SELECT c.n AS class_n, pg_temp.did(5, c.first_hv + i) AS student_profile_id, i AS seq
 FROM sd_class c, generate_series(0, c.enroll_count - 1) i
 UNION ALL
 SELECT cls.class_n, sp.id, 100 + sp.k
 FROM (SELECT p.id, row_number() OVER (ORDER BY p.id) AS k
       FROM student_profiles p JOIN accounts a ON a.id = p.account_id
       WHERE p.active AND a.status = 'ACTIVE' AND p.id::text NOT LIKE 'de30%') sp
-CROSS JOIN (VALUES (1), (6), (7)) cls(class_n);
+CROSS JOIN (VALUES (1), (2)) cls(class_n);
 
 CREATE TEMP TABLE sd_enroll ON COMMIT DROP AS
 SELECT row_number() OVER (ORDER BY e.class_n, e.seq) AS n, e.class_n, e.student_profile_id, e.seq,
@@ -272,7 +250,8 @@ SELECT row_number() OVER (ORDER BY e.class_n, e.seq) AS n, e.class_n, e.student_
        CASE
            WHEN c.status = 'COMPLETED' THEN 'COMPLETED'
            WHEN c.status = 'CANCELLED' THEN 'WITHDRAWN'
-           WHEN c.n IN (7, 9, 11) AND e.seq = c.enroll_count - 1 THEN 'WITHDRAWN'
+           -- Một học viên rút khỏi lớp GTCB đang học ở Hà Nội, để có trường hợp rút lớp / huỷ hoá đơn.
+           WHEN c.n = 2 AND e.seq = c.enroll_count - 1 THEN 'WITHDRAWN'
            ELSE 'ACTIVE'
        END AS status,
        LEAST(c.start_date - 5 - pg_temp.rnd('enr' || e.class_n || '-' || e.seq) % 15,
@@ -661,7 +640,7 @@ UNION ALL SELECT 'Ghi danh', count(*) FROM enrollments WHERE id::text LIKE 'de30
 UNION ALL SELECT 'Hoá đơn', count(*) FROM invoices WHERE id::text LIKE 'de30%'
 UNION ALL SELECT 'Thanh toán', count(*) FROM payments WHERE id::text LIKE 'de30%'
 UNION ALL SELECT 'Combo', count(*) FROM combos WHERE id::text LIKE 'de30%'
-UNION ALL SELECT 'Giáo viên đã thiết lập lương', count(*) FROM teacher_profiles WHERE id::text LIKE 'de30%' AND pay_type IS NOT NULL
+UNION ALL SELECT 'Giáo viên đã thiết lập lương', count(*) FROM teacher_profiles WHERE id::text LIKE 'de30%' AND monthly_salary IS NOT NULL
 UNION ALL SELECT 'Buổi điểm danh', count(*) FROM attendance_sessions WHERE id::text LIKE 'de30%'
 UNION ALL SELECT 'Lượt điểm danh', count(*) FROM attendance_records WHERE id::text LIKE 'de30%'
 UNION ALL SELECT 'Điểm thành phần', count(*) FROM grade_entries WHERE id::text LIKE 'de30%'

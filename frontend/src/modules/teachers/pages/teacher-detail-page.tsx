@@ -114,11 +114,9 @@ function TeacherDetailTabContent({
           >
             Sửa hồ sơ
           </GlassButton>
-          {teacher.active ? (
-            <GlassButton variant="ghost" size="sm" onClick={controller.openLeave} icon={<LogOut size={14} aria-hidden />}>
-              Cho nghỉ
-            </GlassButton>
-          ) : null}
+          <GlassButton variant="ghost" size="sm" onClick={controller.openLeave} icon={<LogOut size={14} aria-hidden />}>
+            {teacher.active ? "Cho nghỉ" : "Sửa ngày nghỉ"}
+          </GlassButton>
         </div>
       </Can>
     </div>

@@ -221,7 +221,7 @@ class BranchOperationsIT {
         assertThat(login(email("staff")).getResponse().getStatus()).isNotEqualTo(200);
 
         var request = new CreateAccountRequest(email("staff"), "Quay lại làm", branchA,
-                access.roleIdOf(AccessConstants.RoleCodes.FORMER_STAFF));
+                access.roleIdOf(AccessConstants.RoleCodes.BRANCH_ADMIN));
         var recreated = send(root, "/api/rbac/accounts", request);
         assertThat(recreated.getResponse().getStatus()).isEqualTo(200);
         var newId = objectMapper.readValue(recreated.getResponse().getContentAsString(), UUID.class);
@@ -462,7 +462,6 @@ class BranchOperationsIT {
         var slipB = PayslipFixtures.monthly(run, teacherB, 12_000_000);
         slipB.assignBranch(branchB);
         payslips.saveAll(List.of(slipA, slipB));
-        run.submitForApproval();
         run.approve();
         payrollRuns.save(run);
         return run.getId();

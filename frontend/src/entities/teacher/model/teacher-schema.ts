@@ -1,4 +1,3 @@
-import { PAY_TYPE } from "@/shared/constants/pay-type";
 import { z } from "zod";
 
 /** `payConfigured` chỉ cho biết đã thiết lập lương hay chưa, mức lương đi qua API riêng cần quyền lương. */
@@ -30,35 +29,22 @@ export const teacherBranchChangeSchema = z.object({
 
 export type TeacherBranchChange = z.infer<typeof teacherBranchChangeSchema>;
 
-export const teacherAllowanceSchema = z.object({
-  name: z.string(),
-  amount: z.number(),
-});
-
-export type TeacherAllowance = z.infer<typeof teacherAllowanceSchema>;
-
-/** Điều khoản lương. `payType` null = chưa thiết lập. */
+/** Điều khoản lương: mọi giáo viên hưởng lương tháng. `monthlySalary` null = chưa thiết lập. */
 export const teacherPaySchema = z.object({
   profileId: z.string().uuid(),
-  payType: z.enum([PAY_TYPE.monthly, PAY_TYPE.hourly]).nullable(),
   monthlySalary: z.number().nullable(),
-  hourlyRate: z.number().nullable(),
   workStartDate: z.string().nullable(),
   probationEndDate: z.string().nullable(),
   dependentCount: z.number().int(),
-  allowances: z.array(teacherAllowanceSchema),
 });
 
 export type TeacherPay = z.infer<typeof teacherPaySchema>;
 
 export interface TeacherPayTermsPayload {
-  readonly payType: (typeof PAY_TYPE)[keyof typeof PAY_TYPE];
-  readonly monthlySalary: number | null;
-  readonly hourlyRate: number | null;
+  readonly monthlySalary: number;
   readonly workStartDate: string;
   readonly probationEndDate: string | null;
   readonly dependentCount: number;
-  readonly allowances: readonly TeacherAllowance[];
 }
 
 /** Tạo giáo viên MỘT bước: tài khoản đăng nhập (email mời + mật khẩu tạm), hồ sơ và điều khoản lương cùng lúc. */

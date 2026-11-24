@@ -11,16 +11,7 @@ function WarningBox({ children }: { readonly children: ReactNode }) {
   );
 }
 
-export function RejectionNotice({ reason }: { readonly reason: string }) {
-  return (
-    <WarningBox>
-      <p className="font-medium">Kỳ lương bị từ chối, cần sửa rồi gửi duyệt lại</p>
-      <p>{reason}</p>
-    </WarningBox>
-  );
-}
-
-export function SubmitBlockedNotice({ reason }: { readonly reason: string }) {
+export function FinalizeBlockedNotice({ reason }: { readonly reason: string }) {
   return (
     <WarningBox>
       <p>{reason}</p>
@@ -42,7 +33,7 @@ export function MissingPayTermsNotice({ items }: { readonly items: readonly Miss
         ))}
       </ul>
       <p className="mt-1">
-        Kỳ lương chưa gửi duyệt được khi còn người đã dạy mà chưa có lương. Thiết lập ở trang chi tiết giáo viên, tab
+        Kỳ lương chưa chốt được khi còn người đã dạy mà chưa có lương. Thiết lập ở trang chi tiết giáo viên, tab
         Lương, rồi bấm Tính lại.
       </p>
     </WarningBox>

@@ -16,7 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.UuidGenerator;
 
-/** Một kỳ lương là trọn một tháng dương lịch, mỗi tháng đúng một kỳ. */
+/** Một kỳ lương là trọn một tháng dương lịch, mỗi tháng đúng một kỳ. Hai trạng thái: Nháp → Đã chốt. */
 @Entity
 @Table(name = "payroll_runs", uniqueConstraints = @UniqueConstraint(columnNames = {"year", "month"}))
 @Getter
@@ -38,9 +38,6 @@ public class PayrollRun {
     @Column(nullable = false)
     private PayrollConstants.PayrollRunStatus status;
 
-    @Column(name = "rejection_reason", length = 1000)
-    private String rejectionReason;
-
     public PayrollRun(int year, int month) {
         this.year = year;
         this.month = month;
@@ -51,18 +48,9 @@ public class PayrollRun {
         return YearMonth.of(year, month);
     }
 
-    /** Gửi duyệt lại sau khi bị từ chối: lý do cũ đã xử lý xong, không còn hiện nữa. */
-    public void submitForApproval() {
-        this.status = PayrollConstants.PayrollRunStatus.PENDING_APPROVAL;
-        this.rejectionReason = null;
-    }
-
+    /** Chốt kỳ: khoá số liệu, giáo viên thấy phiếu, chi nhánh bắt đầu chi trả. */
     public void approve() {
         this.status = PayrollConstants.PayrollRunStatus.APPROVED;
     }
 
-    public void reject(String reason) {
-        this.status = PayrollConstants.PayrollRunStatus.DRAFT;
-        this.rejectionReason = reason;
-    }
 }

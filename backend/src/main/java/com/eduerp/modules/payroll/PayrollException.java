@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 /** Gốc của mọi lỗi nghiệp vụ do module payroll phát ra. */
 public sealed class PayrollException extends AppException
         permits PayrollRunNotFoundException, PayslipNotFoundException, PayrollRunNotEditableException,
-        PayrollRunNotPendingApprovalException, PayrollRunAlreadyExistsException, PayrollRunEmptyException,
+        PayrollRunAlreadyExistsException, PayrollRunEmptyException,
         PayrollPeriodInFutureException, PayrollPeriodNotEndedException, PayrollRunMissingPayTermsException,
         PayslipNotPayableException {
 

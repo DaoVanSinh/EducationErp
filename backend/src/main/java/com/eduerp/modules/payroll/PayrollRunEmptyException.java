@@ -4,13 +4,13 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 
 /**
- * Kỳ lương không có phiếu lương nào thì không được gửi duyệt: mỗi tháng chỉ có MỘT kỳ lương
+ * Kỳ lương không có phiếu lương nào thì không được chốt: mỗi tháng chỉ có MỘT kỳ lương
  * ({@link PayrollRunAlreadyExistsException}), duyệt một kỳ rỗng là khoá luôn tháng đó, giáo viên được thiết lập
  * lương muộn hơn không bao giờ được tính lương tháng ấy nữa.
  */
 public final class PayrollRunEmptyException extends PayrollException {
     public PayrollRunEmptyException(UUID payrollRunId) {
         super("PAYROLL_RUN_EMPTY", HttpStatus.CONFLICT,
-                "Kỳ lương chưa có phiếu lương nào, không thể gửi duyệt");
+                "Kỳ lương chưa có phiếu lương nào, không thể chốt");
     }
 }

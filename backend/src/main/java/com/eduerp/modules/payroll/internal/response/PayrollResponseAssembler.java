@@ -41,10 +41,10 @@ public final class PayrollResponseAssembler {
             Map<UUID, IdentityManagement.AccountBasicInfo> accountInfo, Map<UUID, String> branchNames) {
         var account = accountInfo.get(payslip.getAccountId());
         return new PayslipResponse(payslip.getId(), payslip.getAccountId(),
-                account == null ? null : account.fullName(), payslip.getPayType(), payslip.getPayRate(),
+                account == null ? null : account.fullName(), payslip.getPayRate(),
                 payslip.getSessionCount(), payslip.getHoursWorked(), payslip.getPaidDays(),
                 payslip.getProbationDays(), payslip.getDependentCount(), payslip.getGrossPay(),
-                payslip.getAllowancesTotal(), payslip.getAdjustment(), payslip.getSocialInsuranceEmployee(),
+                payslip.getAdjustment(), payslip.getSocialInsuranceEmployee(),
                 payslip.getSocialInsuranceEmployer(), payslip.getIncomeTaxWithheld(), payslip.getNetPay(),
                 payslip.getNote(), payslip.getBranchId(), branchNameOf(payslip.getBranchId(), branchNames),
                 payslip.getPaidOn(), payslip.getPaymentMethod(), payslip.getPaymentNote());
@@ -53,9 +53,9 @@ public final class PayrollResponseAssembler {
     public static MyPayslipResponse toMyPayslipResponse(Payslip payslip) {
         var period = payslip.getPayrollRun().getPeriod();
         return new MyPayslipResponse(payslip.getId(), period.getYear(), period.getMonthValue(), period.atDay(1),
-                period.atEndOfMonth(), payslip.getPayType(), payslip.getPayRate(), payslip.getSessionCount(),
+                period.atEndOfMonth(), payslip.getPayRate(), payslip.getSessionCount(),
                 payslip.getHoursWorked(), payslip.getPaidDays(), payslip.getProbationDays(), payslip.getGrossPay(),
-                payslip.getAllowancesTotal(), payslip.getAdjustment(), payslip.getSocialInsuranceEmployee(),
+                payslip.getAdjustment(), payslip.getSocialInsuranceEmployee(),
                 payslip.getIncomeTaxWithheld(), payslip.getNetPay(), payslip.getNote(), payslip.getPaidOn(),
                 payslip.getPaymentMethod());
     }
@@ -83,7 +83,7 @@ public final class PayrollResponseAssembler {
             BigDecimal totalNetPay, BigDecimal totalEmployerInsurance) {
         var period = run.getPeriod();
         return new PayrollRunResponse(run.getId(), run.getYear(), run.getMonth(), period.atDay(1),
-                period.atEndOfMonth(), run.getStatus(), run.getRejectionReason(), payslipCount, totalGrossPay,
+                period.atEndOfMonth(), run.getStatus(), payslipCount, totalGrossPay,
                 totalNetPay, totalEmployerInsurance);
     }
 

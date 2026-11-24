@@ -8,7 +8,6 @@ export {
   teacherProfileSummarySchema,
   type CreateTeacherPayload,
   type LeaveTeacherPayload,
-  type TeacherAllowance,
   type TeacherBranchChange,
   type TeacherPay,
   type TeacherPayTermsPayload,

@@ -2,7 +2,6 @@ package com.eduerp.modules.payroll.internal.rules;
 
 import com.eduerp.modules.payroll.PayrollConstants.IncomeTax;
 import com.eduerp.modules.payroll.PayrollConstants.StatutoryRates;
-import com.eduerp.modules.teachers.TeachersConstants.PayType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -29,37 +28,20 @@ public final class PayrollRules {
     }
 
     /**
-     * Phiếu lương của một giáo viên trong kỳ, hoặc rỗng khi kỳ này không có gì để trả: trả theo tháng mà không có
-     * ngày làm việc nào, hoặc trả theo giờ mà không có buổi dạy nào.
+     * Phiếu lương của một giáo viên trong kỳ, hoặc rỗng khi kỳ này không có ngày làm việc nào (vào làm sau kỳ, hoặc đã
+     * nghỉ trước kỳ).
      */
     public static Optional<PayslipFigures> calculate(PayInput input, YearMonth period) {
-        return input.payType() == PayType.MONTHLY ? calculateMonthly(input, period) : calculateHourly(input);
-    }
-
-    private static Optional<PayslipFigures> calculateMonthly(PayInput input, YearMonth period) {
         var paidDays = paidDays(input.workStartDate(), input.lastWorkDate(), input.probationEndDate(), period);
         if (paidDays.total() == 0) {
             return Optional.empty();
         }
         var grossPay = monthlyBasePay(input.monthlySalary(), paidDays, period.lengthOfMonth());
-        var allowances = proratedAllowances(input.allowancesTotal(), paidDays.total(), period.lengthOfMonth());
         var employeeShare = socialInsurance(grossPay, StatutoryRates.EMPLOYEE_SHARE);
-        var tax = incomeTax(PayType.MONTHLY, grossPay, allowances, input.adjustment(), employeeShare,
-                input.dependentCount());
-        return Optional.of(new PayslipFigures(PayType.MONTHLY, input.monthlySalary(), input.sessionCount(),
+        var tax = incomeTax(grossPay, input.adjustment(), employeeShare, input.dependentCount());
+        return Optional.of(new PayslipFigures(input.monthlySalary(), input.sessionCount(),
                 hours(input.totalMinutes()), paidDays.total(), paidDays.probation(), input.dependentCount(), grossPay,
-                allowances, employeeShare, socialInsurance(grossPay, StatutoryRates.EMPLOYER_SHARE), tax));
-    }
-
-    private static Optional<PayslipFigures> calculateHourly(PayInput input) {
-        if (input.totalMinutes() == 0) {
-            return Optional.empty();
-        }
-        var hoursWorked = hours(input.totalMinutes());
-        var grossPay = money(input.hourlyRate().multiply(hoursWorked));
-        var tax = incomeTax(PayType.HOURLY, grossPay, BigDecimal.ZERO, input.adjustment(), BigDecimal.ZERO, 0);
-        return Optional.of(new PayslipFigures(PayType.HOURLY, input.hourlyRate(), input.sessionCount(), hoursWorked,
-                0, 0, 0, grossPay, money(BigDecimal.ZERO), money(BigDecimal.ZERO), money(BigDecimal.ZERO), tax));
+                employeeShare, socialInsurance(grossPay, StatutoryRates.EMPLOYER_SHARE), tax));
     }
 
     /** Từ ngày bắt đầu (hoặc đầu tháng) tới ngày nghỉ (hoặc cuối tháng), tính cả hai đầu. */
@@ -83,12 +65,7 @@ public final class PayrollRules {
                 .divide(BigDecimal.valueOf(daysInPeriod), MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
-    public static BigDecimal proratedAllowances(BigDecimal allowancesTotal, int paidDays, int daysInPeriod) {
-        return allowancesTotal.multiply(BigDecimal.valueOf(paidDays))
-                .divide(BigDecimal.valueOf(daysInPeriod), MONEY_SCALE, RoundingMode.HALF_UP);
-    }
-
-    /** Giờ làm tròn 2 chữ số, lưu trên phiếu và nhân với đơn giá: người đọc phiếu tính lại ra đúng số đó. */
+    /** Giờ dạy làm tròn 2 chữ số, ghi lên phiếu để đối chiếu với điểm danh; không đi vào tiền lương. */
     public static BigDecimal hours(int minutes) {
         return BigDecimal.valueOf(minutes).divide(MINUTES_PER_HOUR, HOURS_SCALE, RoundingMode.HALF_UP);
     }
@@ -98,16 +75,12 @@ public final class PayrollRules {
     }
 
     /**
-     * Trả theo tháng: biểu lũy tiến trên phần sau giảm trừ. Trả theo giờ: 10% toàn bộ khoản trả nếu đạt ngưỡng.
+     * Biểu lũy tiến trên phần thu nhập sau giảm trừ bản thân, người phụ thuộc và BHXH người lao động đóng.
      * Thưởng/điều chỉnh tính vào thu nhập, nên đổi điều chỉnh thì thuế đổi theo.
      */
-    public static BigDecimal incomeTax(PayType payType, BigDecimal grossPay, BigDecimal allowances,
-            BigDecimal adjustment, BigDecimal socialInsuranceEmployee, int dependentCount) {
-        var income = grossPay.add(allowances).add(adjustment);
-        if (payType == PayType.HOURLY) {
-            return income.compareTo(IncomeTax.HOURLY_WITHHOLDING_THRESHOLD) >= 0
-                    ? money(income.multiply(IncomeTax.HOURLY_WITHHOLDING_RATE)) : money(BigDecimal.ZERO);
-        }
+    public static BigDecimal incomeTax(BigDecimal grossPay, BigDecimal adjustment, BigDecimal socialInsuranceEmployee,
+            int dependentCount) {
+        var income = grossPay.add(adjustment);
         var deductions = IncomeTax.PERSONAL_DEDUCTION
                 .add(IncomeTax.DEPENDENT_DEDUCTION.multiply(BigDecimal.valueOf(dependentCount)))
                 .add(socialInsuranceEmployee);
@@ -128,9 +101,9 @@ public final class PayrollRules {
         return money(tax);
     }
 
-    public static BigDecimal netPay(BigDecimal grossPay, BigDecimal allowances, BigDecimal adjustment,
+    public static BigDecimal netPay(BigDecimal grossPay, BigDecimal adjustment,
             BigDecimal socialInsuranceEmployee, BigDecimal incomeTaxWithheld) {
-        return money(grossPay.add(allowances).add(adjustment).subtract(socialInsuranceEmployee)
+        return money(grossPay.add(adjustment).subtract(socialInsuranceEmployee)
                 .subtract(incomeTaxWithheld));
     }
 

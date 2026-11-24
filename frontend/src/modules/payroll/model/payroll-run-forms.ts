@@ -24,7 +24,3 @@ export const adjustPayslipFormSchema = z
     adjustment: Number(values.adjustment),
     note: values.note.length === 0 ? null : values.note,
   }));
-
-export const rejectPayrollRunFormSchema = z.object({
-  reason: z.string().min(1, "Nhập lý do từ chối"),
-});

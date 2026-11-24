@@ -32,13 +32,6 @@ class PayrollExceptionTest {
     }
 
     @Test
-    void payrollRunNotPendingApprovalIsConflict() {
-        var ex = new PayrollRunNotPendingApprovalException(UUID.randomUUID());
-        assertThat(ex.getErrorCode()).isEqualTo("PAYROLL_RUN_NOT_PENDING_APPROVAL");
-        assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-    }
-
-    @Test
     void payrollRunAlreadyExistsIsConflict() {
         var ex = new PayrollRunAlreadyExistsException(2026, 1);
         assertThat(ex.getErrorCode()).isEqualTo("PAYROLL_RUN_ALREADY_EXISTS");

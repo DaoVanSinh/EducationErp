@@ -20,7 +20,7 @@ public interface TeacherProfileRepository extends JpaRepository<TeacherProfile, 
 
     List<TeacherProfile> findAllByActiveTrue();
 
-    List<TeacherProfile> findAllByPayTypeIsNotNull();
+    List<TeacherProfile> findAllByMonthlySalaryIsNotNull();
 
-    List<TeacherProfile> findAllByActiveTrueAndPayTypeIsNull();
+    List<TeacherProfile> findAllByActiveTrueAndMonthlySalaryIsNull();
 }

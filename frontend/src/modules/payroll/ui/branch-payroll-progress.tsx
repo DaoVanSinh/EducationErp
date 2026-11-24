@@ -3,7 +3,7 @@ import { formatter } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { GlassPanel } from "@/shared/ui/glass-panel";
 
-/** Tiến độ chi trả của kỳ đã duyệt theo từng chi nhánh, để admin gốc biết chi nhánh nào chưa trả xong. */
+/** Tiến độ chi trả của kỳ đã chốt theo từng chi nhánh, để admin gốc biết chi nhánh nào chưa trả xong. */
 export function BranchPayrollProgress({ summaries }: { readonly summaries: readonly BranchPayrollSummary[] }) {
   if (summaries.length === 0) {
     return null;

@@ -30,11 +30,11 @@ mật khẩu. Cách này cũng dùng được khi tạo tài khoản bằng tay 
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
-| Quản trị chi nhánh | `ten+qtcn1@gmail.com` ... `ten+qtcn3@gmail.com` | `Demo@2026` |
-| Giáo viên | `ten+gv01@gmail.com` ... `ten+gv12@gmail.com` | `Demo@2026` |
-| Học viên | `ten+hv001@gmail.com` ... `ten+hv150@gmail.com` | `Demo@2026` |
+| Quản trị chi nhánh | `ten+qtcn1@gmail.com` (Hà Nội), `ten+qtcn2@gmail.com` (Thái Bình), `ten+qtcn3@gmail.com` (Hồ Chí Minh) | `Demo@2026` |
+| Giáo viên | `ten+gv01@gmail.com` ... `ten+gv06@gmail.com` | `Demo@2026` |
+| Học viên | `ten+hv001@gmail.com` ... `ten+hv036@gmail.com` | `Demo@2026` |
 
-`hv148` - `hv150` bị tạm đóng sẵn để trình diễn chức năng tạm đóng và mở lại.
+`hv036` bị tạm đóng sẵn để trình diễn chức năng tạm đóng và mở lại.
 
 Giáo viên thật đang có trong hệ thống được phân công thêm hai lớp demo đang học, và học viên thật được ghi
 danh vào ba lớp demo. Đăng nhập bằng tài khoản thật vẫn thấy dữ liệu.
@@ -44,10 +44,10 @@ danh vào ba lớp demo. Đăng nhập bằng tài khoản thật vẫn thấy d
 | Phân hệ | Dữ liệu |
 |---|---|
 | Tổ chức | Thêm chi nhánh Hồ Chí Minh, dùng chung các chi nhánh đang có |
-| Nhân sự | 12 giáo viên kèm hồ sơ, môn dạy, mức lương theo tháng hoặc theo giờ, phụ cấp |
-| Khoá học | 8 khoá học có học phí, số buổi chuẩn, cột điểm theo trọng số |
-| Lớp học | 20 lớp ở cả 4 trạng thái, có lịch học |
-| Tuyển sinh | 150 học viên, khoảng 225 lượt ghi danh, có học viên rút khỏi lớp |
+| Nhân sự | 6 giáo viên demo (mỗi chi nhánh 2) kèm hồ sơ, môn dạy, lương tháng; giáo viên thật ở Hà Nội được phân 1 lớp mỗi người |
+| Khoá học | 5 khoá học có học phí, số buổi chuẩn, cột điểm theo trọng số; mỗi chi nhánh mở lớp cho 2 khoá |
+| Lớp học | 7 lớp: Hà Nội đủ loại (đã kết thúc, đang học, chờ khai giảng), Hồ Chí Minh 2 lớp đang học, Thái Bình 2 lớp chờ khai giảng |
+| Tuyển sinh | 36 học viên, 50 lượt ghi danh, 1 học viên rút khỏi lớp, 3 học viên học 2 lớp (có combo) |
 | Học phí | Mỗi ghi danh một hoá đơn, thu đủ một lần, hạn là ngày thứ 7 từ khai giảng. Có hoá đơn đã thu, chưa tới hạn, quá hạn, đã huỷ. Thanh toán tiền mặt, chuyển khoản hoặc VNPay |
 | Học tập | Điểm danh mọi buổi đã qua, điểm thành phần, bài tập và mini-test hằng tuần, mini-task có lời giải và lượt làm |
 | Dashboard | Nhật ký đăng nhập 7 ngày gần nhất |

@@ -3,7 +3,6 @@ package com.eduerp.modules.payroll.internal.model;
 import com.eduerp.modules.payroll.PayrollConstants;
 import com.eduerp.modules.payroll.internal.rules.PayrollRules;
 import com.eduerp.modules.payroll.internal.rules.PayslipFigures;
-import com.eduerp.modules.teachers.TeachersConstants;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,11 +44,7 @@ public class Payslip {
     @Column(name = "account_id", nullable = false, updatable = false)
     private UUID accountId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "pay_type", nullable = false)
-    private TeachersConstants.PayType payType;
-
-    /** Lương tháng hoặc đơn giá giờ tại thời điểm tính. */
+    /** Lương tháng tại thời điểm tính. */
     @Column(name = "pay_rate", nullable = false)
     private BigDecimal payRate;
 
@@ -70,9 +65,6 @@ public class Payslip {
 
     @Column(name = "gross_pay", nullable = false)
     private BigDecimal grossPay;
-
-    @Column(name = "allowances_total", nullable = false)
-    private BigDecimal allowancesTotal;
 
     @Column(name = "adjustment", nullable = false)
     private BigDecimal adjustment = BigDecimal.ZERO;
@@ -117,7 +109,6 @@ public class Payslip {
 
     /** Ghi kết quả tính lại. Thưởng/điều chỉnh và ghi chú do kế toán nhập nên giữ nguyên. */
     public final void apply(PayslipFigures figures) {
-        this.payType = figures.payType();
         this.payRate = figures.payRate();
         this.sessionCount = figures.sessionCount();
         this.hoursWorked = figures.hoursWorked();
@@ -125,7 +116,6 @@ public class Payslip {
         this.probationDays = figures.probationDays();
         this.dependentCount = figures.dependentCount();
         this.grossPay = figures.grossPay();
-        this.allowancesTotal = figures.allowancesTotal();
         this.socialInsuranceEmployee = figures.socialInsuranceEmployee();
         this.socialInsuranceEmployer = figures.socialInsuranceEmployer();
         this.incomeTaxWithheld = figures.incomeTaxWithheld();
@@ -136,8 +126,8 @@ public class Payslip {
     public void changeAdjustment(BigDecimal adjustment, String note) {
         this.adjustment = adjustment;
         this.note = note;
-        this.incomeTaxWithheld = PayrollRules.incomeTax(payType, grossPay, allowancesTotal, adjustment,
-                socialInsuranceEmployee, dependentCount);
+        this.incomeTaxWithheld = PayrollRules.incomeTax(grossPay, adjustment, socialInsuranceEmployee,
+                dependentCount);
     }
 
     public void assignBranch(UUID branchId) {
@@ -164,6 +154,6 @@ public class Payslip {
     }
 
     public BigDecimal getNetPay() {
-        return PayrollRules.netPay(grossPay, allowancesTotal, adjustment, socialInsuranceEmployee, incomeTaxWithheld);
+        return PayrollRules.netPay(grossPay, adjustment, socialInsuranceEmployee, incomeTaxWithheld);
     }
 }

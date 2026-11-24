@@ -1,10 +1,8 @@
-import { PAY_TYPE } from "@/shared/constants/pay-type";
 import { z } from "zod";
 
-/** Khớp PayrollConstants.PayrollRunStatus ở backend. */
+/** Khớp PayrollConstants.PayrollRunStatus ở backend. `APPROVED` là kỳ đã chốt (chốt = phê duyệt bảng lương). */
 export const PAYROLL_RUN_STATUS = {
   draft: "DRAFT",
-  pendingApproval: "PENDING_APPROVAL",
   approved: "APPROVED",
 } as const;
 
@@ -12,11 +10,8 @@ export type PayrollRunStatus = (typeof PAYROLL_RUN_STATUS)[keyof typeof PAYROLL_
 
 export const PAYROLL_RUN_STATUS_LABEL: Record<PayrollRunStatus, string> = {
   [PAYROLL_RUN_STATUS.draft]: "Nháp",
-  [PAYROLL_RUN_STATUS.pendingApproval]: "Chờ duyệt",
-  [PAYROLL_RUN_STATUS.approved]: "Đã duyệt",
+  [PAYROLL_RUN_STATUS.approved]: "Đã chốt",
 };
-
-const payTypeSchema = z.enum([PAY_TYPE.monthly, PAY_TYPE.hourly]);
 
 /** Khớp PayrollConstants.PaymentMethod: lương trả đủ một lần, bằng tiền mặt hoặc chuyển khoản. */
 export const PAYSLIP_PAYMENT_METHOD = {
@@ -37,7 +32,6 @@ export const payslipSchema = z.object({
   id: z.string().uuid(),
   accountId: z.string().uuid(),
   accountFullName: z.string().nullable(),
-  payType: payTypeSchema,
   payRate: z.number(),
   sessionCount: z.number().int(),
   hoursWorked: z.number().nullable(),
@@ -45,7 +39,6 @@ export const payslipSchema = z.object({
   probationDays: z.number().int(),
   dependentCount: z.number().int(),
   grossPay: z.number(),
-  allowancesTotal: z.number(),
   adjustment: z.number(),
   socialInsuranceEmployee: z.number(),
   socialInsuranceEmployer: z.number(),
@@ -83,21 +76,19 @@ export const branchPayrollSummarySchema = z.object({
 
 export type BranchPayrollSummary = z.infer<typeof branchPayrollSummarySchema>;
 
-/** Một phiếu lương trong tab "Lương" của Hồ sơ của tôi, chỉ từ kỳ đã duyệt - khớp `payroll.dto.MyPayslipResponse`. */
+/** Một phiếu lương trong tab "Lương" của Hồ sơ của tôi, chỉ từ kỳ đã chốt - khớp `payroll.dto.MyPayslipResponse`. */
 export const myPayslipSchema = z.object({
   id: z.string().uuid(),
   year: z.number().int(),
   month: z.number().int(),
   periodStart: z.string(),
   periodEnd: z.string(),
-  payType: payTypeSchema,
   payRate: z.number(),
   sessionCount: z.number().int(),
   hoursWorked: z.number().nullable(),
   paidDays: z.number().int(),
   probationDays: z.number().int(),
   grossPay: z.number(),
-  allowancesTotal: z.number(),
   adjustment: z.number(),
   socialInsuranceEmployee: z.number(),
   incomeTaxWithheld: z.number(),
@@ -116,8 +107,7 @@ export const payrollRunSummarySchema = z.object({
   month: z.number().int(),
   periodStart: z.string(),
   periodEnd: z.string(),
-  status: z.enum([PAYROLL_RUN_STATUS.draft, PAYROLL_RUN_STATUS.pendingApproval, PAYROLL_RUN_STATUS.approved]),
-  rejectionReason: z.string().nullable(),
+  status: z.enum([PAYROLL_RUN_STATUS.draft, PAYROLL_RUN_STATUS.approved]),
   payslipCount: z.number().int(),
   totalGrossPay: z.number(),
   totalNetPay: z.number(),
@@ -168,9 +158,5 @@ export interface MarkPayslipPaidPayload {
 }
 
 export interface UndoPayslipPaymentPayload {
-  readonly reason: string;
-}
-
-export interface RejectPayrollRunPayload {
   readonly reason: string;
 }

@@ -5,7 +5,6 @@ import {
   useMyPayslips,
   type MyPayslip,
 } from "@/entities/payroll";
-import { PAY_TYPE_LABEL } from "@/shared/constants/pay-type";
 import { DEFAULT_PAGE_SIZE } from "@/shared/constants/query-config";
 import { formatter } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
@@ -16,7 +15,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { Wallet } from "lucide-react";
 import { useState } from "react";
 
-/** Phiếu lương CỦA CHÍNH tài khoản đang đăng nhập, chỉ từ kỳ đã duyệt - không cần quyền READ_PAYROLL. */
+/** Phiếu lương CỦA CHÍNH tài khoản đang đăng nhập, chỉ từ kỳ đã chốt - không cần quyền READ_PAYROLL. */
 export function MyPayslipsList() {
   const [page, setPage] = useState(0);
   const payslips = useMyPayslips(page, DEFAULT_PAGE_SIZE);
@@ -32,7 +31,7 @@ export function MyPayslipsList() {
       <EmptyState
         icon={<Wallet size={28} aria-hidden />}
         title="Chưa có phiếu lương nào"
-        description="Phiếu lương hiện ở đây sau khi kỳ lương được duyệt."
+        description="Phiếu lương hiện ở đây sau khi kỳ lương được chốt."
       />
     );
   }
@@ -66,7 +65,6 @@ function paymentStatusText(payslip: MyPayslip): string {
 function MyPayslipRow({ payslip }: { readonly payslip: MyPayslip }) {
   const lines = [
     { label: "Lương chính", value: payslip.grossPay },
-    { label: "Phụ cấp", value: payslip.allowancesTotal },
     { label: "Thưởng/điều chỉnh", value: payslip.adjustment },
     { label: "Trừ BHXH", value: payslip.socialInsuranceEmployee },
     { label: "Trừ thuế TNCN", value: payslip.incomeTaxWithheld },
@@ -79,7 +77,7 @@ function MyPayslipRow({ payslip }: { readonly payslip: MyPayslip }) {
             Tháng {payslip.month}/{payslip.year}
           </p>
           <p className="text-xs text-mist-500">
-            {formatter.date(payslip.periodStart)} - {formatter.date(payslip.periodEnd)} · {PAY_TYPE_LABEL[payslip.payType]}
+            {formatter.date(payslip.periodStart)} - {formatter.date(payslip.periodEnd)}
           </p>
         </div>
         <div className="flex items-center gap-2">

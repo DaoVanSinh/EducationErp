@@ -38,7 +38,7 @@ public class MarkPayslipPaid {
         access.dataScopeOf(actorAccountId, AccessConstants.Resources.PAYROLL, AccessConstants.Actions.UPDATE)
                 .requireCovers(payslip.getBranchId());
         if (payslip.getPayrollRun().getStatus() != PayrollConstants.PayrollRunStatus.APPROVED) {
-            throw new PayslipNotPayableException("Kỳ lương chưa được duyệt nên chưa chi trả được");
+            throw new PayslipNotPayableException("Kỳ lương chưa được chốt nên chưa chi trả được");
         }
         if (payslip.isPaid()) {
             throw new PayslipNotPayableException("Phiếu lương này đã được đánh dấu thanh toán");

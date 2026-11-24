@@ -50,7 +50,7 @@ public interface PayslipRepository extends JpaRepository<Payslip, UUID> {
     @Query("""
             SELECT p.payrollRun.id AS payrollRunId, COUNT(p) AS payslipCount,
                    COALESCE(SUM(p.grossPay), 0) AS totalGrossPay,
-                   COALESCE(SUM(p.grossPay + p.allowancesTotal + p.adjustment - p.socialInsuranceEmployee
+                   COALESCE(SUM(p.grossPay + p.adjustment - p.socialInsuranceEmployee
                                 - p.incomeTaxWithheld), 0) AS totalNetPay,
                    COALESCE(SUM(p.socialInsuranceEmployer), 0) AS totalEmployerInsurance
             FROM Payslip p

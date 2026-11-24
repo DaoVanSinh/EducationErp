@@ -2,7 +2,6 @@ package com.eduerp.modules.payroll.internal.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.eduerp.modules.teachers.TeachersConstants.PayType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -20,14 +19,8 @@ class PayrollRulesTest {
     }
 
     private static PayInput monthly(long salary, LocalDate start, LocalDate probationEnd, LocalDate lastWork,
-            int dependents, long allowances, long adjustment) {
-        return new PayInput(PayType.MONTHLY, vnd(salary), null, start, probationEnd, lastWork, dependents,
-                vnd(allowances), 0, 0, vnd(adjustment));
-    }
-
-    private static PayInput hourly(long rate, int minutes, long adjustment) {
-        return new PayInput(PayType.HOURLY, null, vnd(rate), LONG_AGO, null, null, 0, BigDecimal.ZERO, 10, minutes,
-                vnd(adjustment));
+            int dependents, long adjustment) {
+        return new PayInput(vnd(salary), start, probationEnd, lastWork, dependents, 0, 0, vnd(adjustment));
     }
 
     private static PayslipFigures calculate(PayInput input) {
@@ -35,46 +28,32 @@ class PayrollRulesTest {
     }
 
     private static BigDecimal netOf(PayslipFigures figures, long adjustment) {
-        return PayrollRules.netPay(figures.grossPay(), figures.allowancesTotal(), vnd(adjustment),
+        return PayrollRules.netPay(figures.grossPay(), vnd(adjustment),
                 figures.socialInsuranceEmployee(), figures.incomeTaxWithheld());
     }
 
     @Test
     void workedExampleOfAMonthlyTeacherFromTheSpec() {
-        var figures = calculate(monthly(15_000_000, LONG_AGO, null, null, 1, 1_130_000, 0));
+        var figures = calculate(monthly(15_000_000, LONG_AGO, null, null, 1, 0));
 
         assertThat(figures.grossPay()).isEqualByComparingTo("15000000");
-        assertThat(figures.allowancesTotal()).isEqualByComparingTo("1130000");
         assertThat(figures.socialInsuranceEmployee()).isEqualByComparingTo("1575000");
         assertThat(figures.socialInsuranceEmployer()).isEqualByComparingTo("3225000");
         assertThat(figures.incomeTaxWithheld()).isEqualByComparingTo("0");
-        assertThat(netOf(figures, 0)).isEqualByComparingTo("14555000");
-    }
-
-    @Test
-    void workedExampleOfAnHourlyTeacherFromTheSpec() {
-        var figures = calculate(hourly(250_000, 36 * 60, 0));
-
-        assertThat(figures.hoursWorked()).isEqualByComparingTo("36");
-        assertThat(figures.grossPay()).isEqualByComparingTo("9000000");
-        assertThat(figures.socialInsuranceEmployee()).isEqualByComparingTo("0");
-        assertThat(figures.socialInsuranceEmployer()).isEqualByComparingTo("0");
-        assertThat(figures.incomeTaxWithheld()).isEqualByComparingTo("900000");
-        assertThat(netOf(figures, 0)).isEqualByComparingTo("8100000");
+        assertThat(netOf(figures, 0)).isEqualByComparingTo("13425000");
     }
 
     @Test
     void aTeacherJoiningMidMonthIsPaidOnlyTheDaysWorked() {
-        var figures = calculate(monthly(30_000_000, LocalDate.of(2026, 11, 16), null, null, 0, 3_000_000, 0));
+        var figures = calculate(monthly(30_000_000, LocalDate.of(2026, 11, 16), null, null, 0, 0));
 
         assertThat(figures.paidDays()).isEqualTo(15);
         assertThat(figures.grossPay()).isEqualByComparingTo("15000000");
-        assertThat(figures.allowancesTotal()).as("phụ cấp theo ngày làm").isEqualByComparingTo("1500000");
     }
 
     @Test
     void aTeacherLeavingMidMonthIsPaidUpToTheLastWorkDate() {
-        var figures = calculate(monthly(30_000_000, LONG_AGO, null, LocalDate.of(2026, 11, 10), 0, 0, 0));
+        var figures = calculate(monthly(30_000_000, LONG_AGO, null, LocalDate.of(2026, 11, 10), 0, 0));
 
         assertThat(figures.paidDays()).isEqualTo(10);
         assertThat(figures.grossPay()).isEqualByComparingTo("10000000");
@@ -84,7 +63,7 @@ class PayrollRulesTest {
     @Test
     void aTeacherStartingProbationMidMonthIsPaidEightyFivePercentForThoseDays() {
         var figures = calculate(monthly(30_000_000, LocalDate.of(2026, 11, 16), LocalDate.of(2027, 1, 15), null, 0,
-                0, 0));
+                0));
 
         assertThat(figures.probationDays()).isEqualTo(15);
         assertThat(figures.grossPay()).isEqualByComparingTo("12750000");
@@ -92,7 +71,7 @@ class PayrollRulesTest {
 
     @Test
     void probationEndingMidMonthSplitsTheMonth() {
-        var figures = calculate(monthly(30_000_000, LONG_AGO, LocalDate.of(2026, 11, 10), null, 0, 0, 0));
+        var figures = calculate(monthly(30_000_000, LONG_AGO, LocalDate.of(2026, 11, 10), null, 0, 0));
 
         assertThat(figures.paidDays()).isEqualTo(30);
         assertThat(figures.probationDays()).isEqualTo(10);
@@ -101,7 +80,7 @@ class PayrollRulesTest {
 
     @Test
     void probationThatEndedBeforeThePeriodDoesNotApply() {
-        var figures = calculate(monthly(30_000_000, LONG_AGO, LocalDate.of(2026, 10, 31), null, 0, 0, 0));
+        var figures = calculate(monthly(30_000_000, LONG_AGO, LocalDate.of(2026, 10, 31), null, 0, 0));
 
         assertThat(figures.probationDays()).isZero();
         assertThat(figures.grossPay()).isEqualByComparingTo("30000000");
@@ -109,28 +88,21 @@ class PayrollRulesTest {
 
     @Test
     void aMonthlyTeacherWithNoDayInThePeriodGetsNoPayslip() {
-        assertThat(PayrollRules.calculate(monthly(15_000_000, LocalDate.of(2026, 12, 1), null, null, 0, 0, 0),
+        assertThat(PayrollRules.calculate(monthly(15_000_000, LocalDate.of(2026, 12, 1), null, null, 0, 0),
                 NOVEMBER)).isEmpty();
-        assertThat(PayrollRules.calculate(monthly(15_000_000, LONG_AGO, null, LocalDate.of(2026, 10, 31), 0, 0, 0),
+        assertThat(PayrollRules.calculate(monthly(15_000_000, LONG_AGO, null, LocalDate.of(2026, 10, 31), 0, 0),
                 NOVEMBER)).isEmpty();
     }
 
+    /** Giờ dạy chỉ ghi lên phiếu để đối chiếu với điểm danh, làm tròn 2 chữ số. */
     @Test
-    void anHourlyTeacherWithNoSessionGetsNoPayslip() {
-        assertThat(PayrollRules.calculate(hourly(250_000, 0, 0), NOVEMBER)).isEmpty();
-    }
-
-    @Test
-    void hoursAreRoundedSoThePayslipCanBeRecomputedByHand() {
-        var figures = calculate(hourly(100_000, 100, 0));
-
-        assertThat(figures.hoursWorked()).isEqualByComparingTo("1.67");
-        assertThat(figures.grossPay()).isEqualByComparingTo("167000");
+    void hoursAreRoundedToTwoDecimals() {
+        assertThat(PayrollRules.hours(100)).isEqualByComparingTo("1.67");
     }
 
     @Test
     void socialInsuranceIsCappedAtTwentyTimesTheReferenceLevel() {
-        var figures = calculate(monthly(60_000_000, LONG_AGO, null, null, 0, 0, 0));
+        var figures = calculate(monthly(60_000_000, LONG_AGO, null, null, 0, 0));
 
         assertThat(figures.socialInsuranceEmployee()).as("10,5% x 50.600.000").isEqualByComparingTo("5313000");
         assertThat(figures.socialInsuranceEmployer()).as("21,5% x 50.600.000").isEqualByComparingTo("10879000");
@@ -150,8 +122,8 @@ class PayrollRulesTest {
 
     @Test
     void dependentsReduceTheTaxOfAMonthlyTeacher() {
-        var noDependent = calculate(monthly(40_000_000, LONG_AGO, null, null, 0, 0, 0));
-        var twoDependents = calculate(monthly(40_000_000, LONG_AGO, null, null, 2, 0, 0));
+        var noDependent = calculate(monthly(40_000_000, LONG_AGO, null, null, 0, 0));
+        var twoDependents = calculate(monthly(40_000_000, LONG_AGO, null, null, 2, 0));
 
         // 40.000.000 - 4.200.000 BHXH - 15.500.000 = 20.300.000 tính thuế: 500.000 + 1.030.000.
         assertThat(noDependent.incomeTaxWithheld()).isEqualByComparingTo("1530000");
@@ -159,18 +131,12 @@ class PayrollRulesTest {
         assertThat(twoDependents.incomeTaxWithheld()).isEqualByComparingTo("395000");
     }
 
+    /** Thưởng 3 triệu đẩy thu nhập vượt mức giảm trừ: 18.000.000 - 1.575.000 BHXH - 15.500.000 = 925.000 tính thuế. */
     @Test
-    void hourlyWithholdingAppliesFromTheThresholdOnTheWholeAmount() {
-        assertThat(calculate(hourly(100_000, 49 * 60, 0)).incomeTaxWithheld()).as("4.900.000").isEqualByComparingTo("0");
-        assertThat(calculate(hourly(100_000, 50 * 60, 0)).incomeTaxWithheld()).as("5.000.000")
-                .isEqualByComparingTo("500000");
-    }
+    void anAdjustmentCountsTowardsIncomeAndCanMakeTheIncomeTaxable() {
+        var figures = calculate(monthly(15_000_000, LONG_AGO, null, null, 0, 3_000_000));
 
-    @Test
-    void anAdjustmentCountsTowardsIncomeAndCanCrossTheThreshold() {
-        var figures = calculate(hourly(100_000, 49 * 60, 200_000));
-
-        assertThat(figures.incomeTaxWithheld()).as("10% x 5.100.000").isEqualByComparingTo("510000");
-        assertThat(netOf(figures, 200_000)).isEqualByComparingTo("4590000");
+        assertThat(figures.incomeTaxWithheld()).as("5% x 925.000").isEqualByComparingTo("46250");
+        assertThat(netOf(figures, 3_000_000)).isEqualByComparingTo("16378750");
     }
 }

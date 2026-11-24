@@ -1,19 +1,16 @@
-import { Can, RequirePermission } from "@/entities/permission";
+import { RequirePermission } from "@/entities/permission";
 import { PAYROLL_RUN_STATUS, PAYROLL_RUN_STATUS_LABEL, type PayrollRunDetail } from "@/entities/payroll";
 import { usePayrollRunDetailController } from "@/modules/payroll/hooks/use-payroll-run-detail-controller";
 import { AdjustPayslipDialog } from "@/modules/payroll/ui/adjust-payslip-dialog";
 import { BranchPayrollProgress } from "@/modules/payroll/ui/branch-payroll-progress";
 import { PayrollFormulaGuide } from "@/modules/payroll/ui/payroll-formula-guide";
-import {
-  MissingPayTermsNotice,
-  RejectionNotice,
-  SubmitBlockedNotice,
-} from "@/modules/payroll/ui/payroll-run-notices";
+import { FinalizeBlockedNotice, MissingPayTermsNotice } from "@/modules/payroll/ui/payroll-run-notices";
+import { PayrollRunSteps } from "@/modules/payroll/ui/payroll-run-steps";
 import { PayrollRunTotals } from "@/modules/payroll/ui/payroll-run-summary";
 import { PayslipsTable } from "@/modules/payroll/ui/payslips-table";
-import { RejectPayrollRunDialog } from "@/modules/payroll/ui/reject-payroll-run-dialog";
 import { ACCESS_RULE } from "@/shared/constants/permissions";
 import { formatter } from "@/shared/lib/format";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorNotice } from "@/shared/ui/error-notice";
 import { GlassButton } from "@/shared/ui/glass-button";
@@ -60,11 +57,12 @@ function PayrollRunBody({
         actions={<PayrollRunActions controller={controller} />}
       />
 
+      <PayrollRunSteps current={controller.currentStep} />
+
       {controller.actionError ? <ErrorNotice error={controller.actionError} /> : null}
-      {run.rejectionReason ? <RejectionNotice reason={run.rejectionReason} /> : null}
       {missingPayTerms.length > 0 ? <MissingPayTermsNotice items={missingPayTerms} /> : null}
       {run.status === PAYROLL_RUN_STATUS.draft && missingPayTerms.length === 0 && controller.blockReason ? (
-        <SubmitBlockedNotice reason={controller.blockReason} />
+        <FinalizeBlockedNotice reason={controller.blockReason} />
       ) : null}
 
       <PayrollRunTotals run={run} />
@@ -76,7 +74,7 @@ function PayrollRunBody({
           <EmptyState
             icon={<Wallet size={28} aria-hidden />}
             title="Kỳ này chưa có phiếu lương"
-            description="Phiếu được sinh cho giáo viên lương tháng còn làm việc trong kỳ và giáo viên theo giờ có buổi dạy."
+            description="Phiếu được sinh cho mọi giáo viên đã thiết lập lương tháng và có ít nhất một ngày làm việc trong kỳ."
           />
         ) : (
           <PayslipsTable
@@ -90,7 +88,16 @@ function PayrollRunBody({
 
       <PayrollFormulaGuide />
 
-      <RejectPayrollRunDialog runId={runId} open={controller.rejectDialogOpen} onClose={controller.closeRejectDialog} />
+      <ConfirmDialog
+        open={controller.confirmFinalizeOpen}
+        title={`Chốt kỳ lương tháng ${run.month}/${run.year}?`}
+        description="Hệ thống tính lại lần cuối rồi khoá kỳ. Sau khi chốt, số liệu không sửa được nữa, giáo viên thấy phiếu lương và các chi nhánh bắt đầu chi trả. Sai sót phát hiện sau đó được bù bằng Thưởng/điều chỉnh ở kỳ sau."
+        confirmLabel="Chốt kỳ"
+        isPending={controller.isFinalizing}
+        error={controller.finalizeError}
+        onConfirm={controller.onFinalize}
+        onClose={controller.closeConfirmFinalize}
+      />
       {controller.adjusting ? (
         <AdjustPayslipDialog
           key={controller.adjusting.id}
@@ -107,28 +114,14 @@ function PayrollRunActions({ controller }: { readonly controller: Controller }) 
   return (
     <div className="flex flex-wrap gap-2">
       {controller.canEdit ? (
-        <>
-          <GlassButton variant="secondary" onClick={controller.onRecalculate} loading={controller.isRecalculating}>
-            Tính lại
-          </GlassButton>
-          <GlassButton
-            onClick={controller.onSubmitForApproval}
-            loading={controller.isSubmitting}
-            disabled={controller.blockReason !== null}
-          >
-            Gửi duyệt
-          </GlassButton>
-        </>
+        <GlassButton variant="secondary" onClick={controller.onRecalculate} loading={controller.isRecalculating}>
+          Tính lại
+        </GlassButton>
       ) : null}
-      {controller.isPendingApproval ? (
-        <Can {...ACCESS_RULE.approvePayroll}>
-          <GlassButton onClick={controller.onApprove} loading={controller.isApproving}>
-            Duyệt
-          </GlassButton>
-          <GlassButton variant="secondary" onClick={controller.openRejectDialog}>
-            Từ chối
-          </GlassButton>
-        </Can>
+      {controller.canFinalize ? (
+        <GlassButton onClick={controller.openConfirmFinalize} disabled={controller.blockReason !== null}>
+          Chốt kỳ
+        </GlassButton>
       ) : null}
     </div>
   );

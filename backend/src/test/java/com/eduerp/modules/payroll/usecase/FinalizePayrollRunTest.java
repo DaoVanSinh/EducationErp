@@ -2,11 +2,14 @@ package com.eduerp.modules.payroll.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.eduerp.modules.payroll.PayrollConstants;
+import com.eduerp.modules.payroll.PayrollEvents;
 import com.eduerp.modules.payroll.PayrollPeriodNotEndedException;
 import com.eduerp.modules.payroll.PayrollRunEmptyException;
 import com.eduerp.modules.payroll.PayrollRunMissingPayTermsException;
@@ -25,19 +28,24 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
-class SubmitPayrollRunForApprovalTest {
+/** Bước 2 của Tạo → Chốt → Trả: tính lại rồi khoá, với các điều kiện trước đây nằm ở bước gửi duyệt. */
+class FinalizePayrollRunTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 5);
     private static final YearMonth OCTOBER = YearMonth.of(2026, 10);
 
     private final PayrollRunRepository runs = mock(PayrollRunRepository.class);
     private final PayslipSynchronizer synchronizer = mock(PayslipSynchronizer.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PayrollClock clock = new PayrollClock(
             Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
-    private final SubmitPayrollRunForApproval useCase = new SubmitPayrollRunForApproval(runs, synchronizer, clock);
+    private final FinalizePayrollRun useCase = new FinalizePayrollRun(runs, synchronizer, clock, events);
 
     private final UUID runId = UUID.randomUUID();
+    private final UUID actorId = UUID.randomUUID();
+    private final UUID branchId = UUID.randomUUID();
 
     private PayrollRun givenRun(int year, int month) {
         var run = new PayrollRun(year, month);
@@ -45,40 +53,29 @@ class SubmitPayrollRunForApprovalTest {
         return run;
     }
 
-    private void submit() {
-        useCase.execute(runId, UUID.randomUUID(), UUID.randomUUID());
+    private void finalizeRun() {
+        useCase.execute(runId, actorId, branchId);
     }
 
     @Test
-    void recalculatesThenMovesToPendingApproval() {
+    void recalculatesThenLocksTheRunAndPublishesTheEvent() {
         var run = givenRun(2026, 10);
         when(synchronizer.missingPayTerms(OCTOBER)).thenReturn(Map.of());
         when(synchronizer.synchronize(run)).thenReturn(List.of(PayslipFixtures.monthly(run, UUID.randomUUID(), 10_000_000)));
 
-        submit();
+        finalizeRun();
 
         verify(synchronizer).synchronize(run);
-        assertThat(run.getStatus()).isEqualTo(PayrollConstants.PayrollRunStatus.PENDING_APPROVAL);
-    }
-
-    @Test
-    void resubmittingClearsTheOldRejectionReason() {
-        var run = givenRun(2026, 10);
-        run.submitForApproval();
-        run.reject("Sai số giờ");
-        when(synchronizer.missingPayTerms(OCTOBER)).thenReturn(Map.of());
-        when(synchronizer.synchronize(run)).thenReturn(List.of(PayslipFixtures.monthly(run, UUID.randomUUID(), 10_000_000)));
-
-        submit();
-
-        assertThat(run.getRejectionReason()).isNull();
+        assertThat(run.getStatus()).isEqualTo(PayrollConstants.PayrollRunStatus.APPROVED);
+        verify(events).publishEvent(new PayrollEvents.PayrollRunApproved(runId, actorId, branchId));
     }
 
     @Test
     void refusesWhileThePeriodIsStillRunning() {
         givenRun(2026, 11);
 
-        assertThatThrownBy(this::submit).isInstanceOf(PayrollPeriodNotEndedException.class);
+        assertThatThrownBy(this::finalizeRun).isInstanceOf(PayrollPeriodNotEndedException.class);
+        verify(events, never()).publishEvent(any());
     }
 
     @Test
@@ -86,7 +83,7 @@ class SubmitPayrollRunForApprovalTest {
         var run = givenRun(2026, 10);
         when(synchronizer.missingPayTerms(OCTOBER)).thenReturn(Map.of(UUID.randomUUID(), 8));
 
-        assertThatThrownBy(this::submit).isInstanceOf(PayrollRunMissingPayTermsException.class);
+        assertThatThrownBy(this::finalizeRun).isInstanceOf(PayrollRunMissingPayTermsException.class);
         assertThat(run.getStatus()).isEqualTo(PayrollConstants.PayrollRunStatus.DRAFT);
     }
 
@@ -96,9 +93,9 @@ class SubmitPayrollRunForApprovalTest {
         when(synchronizer.missingPayTerms(OCTOBER)).thenReturn(Map.of(UUID.randomUUID(), 0));
         when(synchronizer.synchronize(run)).thenReturn(List.of(PayslipFixtures.monthly(run, UUID.randomUUID(), 10_000_000)));
 
-        submit();
+        finalizeRun();
 
-        assertThat(run.getStatus()).isEqualTo(PayrollConstants.PayrollRunStatus.PENDING_APPROVAL);
+        assertThat(run.getStatus()).isEqualTo(PayrollConstants.PayrollRunStatus.APPROVED);
     }
 
     @Test
@@ -107,13 +104,14 @@ class SubmitPayrollRunForApprovalTest {
         when(synchronizer.missingPayTerms(OCTOBER)).thenReturn(Map.of());
         when(synchronizer.synchronize(run)).thenReturn(List.of());
 
-        assertThatThrownBy(this::submit).isInstanceOf(PayrollRunEmptyException.class);
+        assertThatThrownBy(this::finalizeRun).isInstanceOf(PayrollRunEmptyException.class);
+        assertThat(run.getStatus()).isEqualTo(PayrollConstants.PayrollRunStatus.DRAFT);
     }
 
     @Test
-    void refusesARunThatIsNoLongerDraft() {
-        givenRun(2026, 10).submitForApproval();
+    void refusesARunThatIsAlreadyFinalized() {
+        givenRun(2026, 10).approve();
 
-        assertThatThrownBy(this::submit).isInstanceOf(PayrollRunNotEditableException.class);
+        assertThatThrownBy(this::finalizeRun).isInstanceOf(PayrollRunNotEditableException.class);
     }
 }

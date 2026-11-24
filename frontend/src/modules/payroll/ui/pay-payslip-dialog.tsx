@@ -16,7 +16,7 @@ export interface PayPayslipDialogProps {
   readonly onClose: () => void;
 }
 
-/** Trả đủ một lần: số tiền đã chốt khi duyệt, không sửa được. */
+/** Trả đủ một lần: số tiền đã chốt cùng kỳ lương, không sửa được. */
 export function PayPayslipDialog({ row, onClose }: PayPayslipDialogProps) {
   const form = usePayPayslipForm(row.payslip.id, onClose);
 

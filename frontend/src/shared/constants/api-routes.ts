@@ -63,16 +63,14 @@ export const API_ROUTE = {
   payroll: {
     /** Phiếu lương CỦA CHÍNH người gọi - không cần quyền READ_PAYROLL, dùng cho tab "Lương" của trang Hồ sơ của tôi. */
     myPayslips: "/api/payroll/me/payslips",
-    /** Phiếu đã duyệt để chi trả: admin chi nhánh luôn bị ép về chi nhánh của mình. */
+    /** Phiếu của kỳ đã chốt để chi trả: admin chi nhánh luôn bị ép về chi nhánh của mình. */
     branchPayslips: "/api/payroll/branch-payslips",
     branchPayslipPay: (payslipId: string) => `/api/payroll/branch-payslips/${payslipId}/pay`,
     branchPayslipUndo: (payslipId: string) => `/api/payroll/branch-payslips/${payslipId}/undo-payment`,
     runs: "/api/payroll/runs",
     run: (runId: string) => `/api/payroll/runs/${runId}`,
     runRecalculate: (runId: string) => `/api/payroll/runs/${runId}/recalculate`,
-    runSubmit: (runId: string) => `/api/payroll/runs/${runId}/submit`,
-    runApprove: (runId: string) => `/api/payroll/runs/${runId}/approve`,
-    runReject: (runId: string) => `/api/payroll/runs/${runId}/reject`,
+    runFinalize: (runId: string) => `/api/payroll/runs/${runId}/finalize`,
     payslip: (runId: string, payslipId: string) => `/api/payroll/runs/${runId}/payslips/${payslipId}`,
   },
   enrollment: {

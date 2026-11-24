@@ -26,6 +26,7 @@ public final class AuditConstants {
         public static final String ACCOUNT_INVITE_REVOKE = "ACCOUNT_INVITE_REVOKE";
         public static final String TEACHER_PAY_UPDATE = "TEACHER_PAY_UPDATE";
         public static final String TEACHER_LEAVE = "TEACHER_LEAVE";
+        public static final String TEACHER_LAST_WORK_DATE_CORRECT = "TEACHER_LAST_WORK_DATE_CORRECT";
         public static final String PAYROLL_RUN_APPROVE = "PAYROLL_RUN_APPROVE";
         public static final String PAYSLIP_PAY = "PAYSLIP_PAY";
         public static final String PAYSLIP_PAYMENT_UNDO = "PAYSLIP_PAYMENT_UNDO";
