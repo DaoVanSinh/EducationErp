@@ -46,6 +46,16 @@ class EnrollmentClassRoster implements ClassRosterPort {
     }
 
     @Override
+    public Map<UUID, Long> countCompletedByClass(Collection<UUID> classIds) {
+        if (classIds.isEmpty()) {
+            return Map.of();
+        }
+        return enrollments.countByClassIdsAndStatus(classIds, EnrollmentConstants.EnrollmentStatus.COMPLETED).stream()
+                .collect(Collectors.toMap(EnrollmentRepository.ClassCountRow::getClassId,
+                        EnrollmentRepository.ClassCountRow::getTotal));
+    }
+
+    @Override
     public void completeActiveEnrollments(UUID classId, UUID actorAccountId, UUID actorBranchId) {
         for (Enrollment enrollment : enrollments.findAllByClassIdAndStatus(classId, ACTIVE)) {
             enrollment.complete();

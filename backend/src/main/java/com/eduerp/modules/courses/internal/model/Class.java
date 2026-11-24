@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -110,8 +111,14 @@ public class Class {
         this.status = CoursesConstants.ClassStatus.ENROLLING;
     }
 
+    /**
+     * Lịch theo thứ tự ngày trong tuần rồi giờ bắt đầu. Cột day_of_week lưu dạng chữ nên {@code @OrderBy} chỉ xếp
+     * theo bảng chữ cái (THU trước TUE); sắp lại theo thứ tự của enum ở đây cho mọi nơi đọc lịch.
+     */
     public List<ClassSchedule> getSchedule() {
-        return List.copyOf(schedule);
+        return schedule.stream()
+                .sorted(Comparator.comparing(ClassSchedule::getDayOfWeek).thenComparing(ClassSchedule::getStartTime))
+                .toList();
     }
 
     public void addSchedule(CoursesConstants.DayOfWeek dayOfWeek, LocalTime startTime, LocalTime endTime) {

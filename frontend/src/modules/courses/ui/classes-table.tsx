@@ -1,4 +1,4 @@
-import { ClassStatusBadge, isOverdueUnderfilled, type ClassSummary } from "@/entities/class";
+import { CLASS_STATUS, ClassStatusBadge, isOverdueUnderfilled, type ClassSummary } from "@/entities/class";
 import { Can } from "@/entities/permission";
 import type { ClassTransition } from "@/modules/courses/api/use-courses-mutations";
 import { ClassLifecycleActions } from "@/modules/courses/ui/class-lifecycle-actions";
@@ -70,6 +70,16 @@ function ClassHeader({ cls, today }: { readonly cls: ClassSummary; readonly toda
 
 function SeatsCell({ cls, today }: { readonly cls: ClassSummary; readonly today: string }) {
   const overdue = isOverdueUnderfilled(cls, today);
+  if (cls.status === CLASS_STATUS.completed) {
+    return (
+      <p className="text-xs text-slate-600">
+        <span className="font-semibold text-slate-800">{cls.activeEnrollments}</span> học viên đã hoàn thành
+      </p>
+    );
+  }
+  if (cls.status === CLASS_STATUS.cancelled) {
+    return <p className="text-xs text-slate-500">Lớp đã huỷ</p>;
+  }
   return (
     <div className="text-xs text-slate-600">
       <p>

@@ -20,6 +20,9 @@ public interface ClassRosterPort {
     /** Như {@link #countActive(UUID)} cho nhiều lớp một lần; lớp không có ai vắng mặt trong map. */
     Map<UUID, Long> countActiveByClass(Collection<UUID> classIds);
 
+    /** Số ghi danh đã hoàn tất của nhiều lớp - sĩ số hiển thị của lớp đã kết thúc (lúc đó không còn ai đang học). */
+    Map<UUID, Long> countCompletedByClass(Collection<UUID> classIds);
+
     /** Lớp kết thúc: mọi ghi danh đang học chuyển sang hoàn tất. */
     void completeActiveEnrollments(UUID classId, UUID actorAccountId, UUID actorBranchId);
 

@@ -1,12 +1,15 @@
 package com.eduerp.modules.courses.internal;
 
 import com.eduerp.modules.courses.ClassRosterPort;
+import com.eduerp.modules.courses.CoursesConstants;
 import com.eduerp.modules.courses.dto.ClassResponse;
 import com.eduerp.modules.courses.dto.WeeklyScheduleSlot;
 import com.eduerp.modules.courses.internal.model.Class;
 import com.eduerp.modules.identity.IdentityManagement;
 import com.eduerp.modules.organization.OrganizationManagement;
 import com.eduerp.shared.PageResponse;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -35,9 +38,20 @@ public class ClassResponseAssembler {
         var branchNames = organization.namesOf(page.getContent().stream().map(Class::getBranchId).toList());
         var teachers = identity.summariesOf(page.getContent().stream().map(Class::getTeacherId).toList());
         var teacherBranches = identity.homeBranchesOf(page.getContent().stream().map(Class::getTeacherId).toList());
-        var enrolled = classIds.isEmpty() ? Map.<UUID, Long>of() : roster.countActiveByClass(classIds);
+        var enrolled = enrolledByClass(page.getContent());
         return PageResponse.of(page.map(cls -> toResponse(cls, branchNames, teachers, enrolled,
                 cls.getStatus().isOpen() && !cls.getBranchId().equals(teacherBranches.get(cls.getTeacherId())))));
+    }
+
+    /** Lớp đã kết thúc không còn ai "đang học": sĩ số của lớp đó là số học viên đã hoàn tất. */
+    private Map<UUID, Long> enrolledByClass(List<Class> classes) {
+        var finished = classes.stream().filter(c -> c.getStatus() == CoursesConstants.ClassStatus.COMPLETED)
+                .map(Class::getId).toList();
+        var others = classes.stream().filter(c -> c.getStatus() != CoursesConstants.ClassStatus.COMPLETED)
+                .map(Class::getId).toList();
+        var counts = new HashMap<UUID, Long>(others.isEmpty() ? Map.of() : roster.countActiveByClass(others));
+        counts.putAll(finished.isEmpty() ? Map.of() : roster.countCompletedByClass(finished));
+        return counts;
     }
 
     private static ClassResponse toResponse(Class cls, Map<UUID, String> branchNames,
