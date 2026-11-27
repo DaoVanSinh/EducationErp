@@ -102,6 +102,15 @@ export function buildTeacherDetailPath(profileId: string): string {
   return `/admin/teachers/${profileId}`;
 }
 
+/** Query param chọn tab mở sẵn ở trang chi tiết giáo viên, ví dụ `?tab=pay`. */
+export const TEACHER_DETAIL_TAB_PARAM = "tab";
+export const TEACHER_DETAIL_PAY_TAB = "pay";
+
+/** Link tới trang chi tiết giáo viên, mở sẵn tab Lương (từ nhãn "Chưa thiết lập lương" ở danh sách). */
+export function buildTeacherPayPath(profileId: string): string {
+  return `${buildTeacherDetailPath(profileId)}?${TEACHER_DETAIL_TAB_PARAM}=${TEACHER_DETAIL_PAY_TAB}`;
+}
+
 /** Link thật tới trang chi tiết một học viên - APP_ROUTE.studentDetail chỉ là route template. */
 export function buildStudentDetailPath(profileId: string): string {
   return `/admin/students/${profileId}`;
