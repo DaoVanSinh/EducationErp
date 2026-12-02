@@ -152,6 +152,19 @@ export const paymentSchema = z.object({
 
 export type Payment = z.infer<typeof paymentSchema>;
 
+/** Quá mốc này mà cổng chưa báo kết quả thì giao dịch chờ được hiển thị là hết hạn. */
+const PENDING_PAYMENT_EXPIRY_MS = 30 * 60 * 1000;
+
+const EXPIRED_PAYMENT_LABEL = "Hết hạn";
+
+/** Chỉ là nhãn: trạng thái lưu vẫn là PENDING, nên cổng báo kết quả muộn vẫn được ghi nhận. */
+export function paymentStatusLabel(payment: Payment): string {
+  const isExpired =
+    payment.status === PAYMENT_STATUS.pending &&
+    Date.now() - new Date(payment.createdAt).getTime() > PENDING_PAYMENT_EXPIRY_MS;
+  return isExpired ? EXPIRED_PAYMENT_LABEL : PAYMENT_STATUS_LABEL[payment.status];
+}
+
 /** Khớp InvoiceDetailResponse(invoice, payments) ở backend. */
 export const invoiceDetailSchema = z.object({
   invoice: invoiceSummarySchema,

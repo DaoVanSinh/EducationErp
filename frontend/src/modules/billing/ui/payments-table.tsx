@@ -1,7 +1,7 @@
 import {
   PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS,
-  PAYMENT_STATUS_LABEL,
+  paymentStatusLabel,
   type Payment,
 } from "@/entities/billing";
 import { formatter } from "@/shared/lib/format";
@@ -36,7 +36,7 @@ export function PaymentsTable({ rows }: PaymentsTableProps) {
           </div>
           <p className="text-sm text-mist-100">{formatter.money(payment.amount)}</p>
           <Badge tone={payment.status === PAYMENT_STATUS.success ? "positive" : "neutral"}>
-            {PAYMENT_STATUS_LABEL[payment.status]}
+            {paymentStatusLabel(payment)}
           </Badge>
           <p className="text-xs text-mist-500">{formatter.dateTime(payment.createdAt)}</p>
         </li>

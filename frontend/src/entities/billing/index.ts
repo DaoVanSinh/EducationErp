@@ -1,11 +1,13 @@
 export { billingApi } from "@/entities/billing/api/billing-api";
 export { billingKeys } from "@/entities/billing/api/billing-keys";
 export { useComboDetail } from "@/entities/billing/api/use-combo-detail";
+export { useComboDetails } from "@/entities/billing/api/use-combo-details";
 export { useConfirmVnpayReturn } from "@/entities/billing/api/use-confirm-vnpay-return";
 export { useComboDiscountTiers } from "@/entities/billing/api/use-combo-discount-tiers";
 export { useCombos } from "@/entities/billing/api/use-combos";
 export { useGroupRegistrations } from "@/entities/billing/api/use-group-registrations";
 export { useInvoiceDetail } from "@/entities/billing/api/use-invoice-detail";
+export { useInvoiceDetails } from "@/entities/billing/api/use-invoice-details";
 export { useInvoices } from "@/entities/billing/api/use-invoices";
 export { usePaymentStatus } from "@/entities/billing/api/use-payment-status";
 export {
@@ -29,6 +31,7 @@ export {
   PAYMENT_STATUS,
   PAYMENT_STATUS_LABEL,
   paymentSchema,
+  paymentStatusLabel,
   payUrlSchema,
   type Combo,
   type ComboDetail,

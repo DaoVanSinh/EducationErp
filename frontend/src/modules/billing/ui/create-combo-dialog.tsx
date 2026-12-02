@@ -89,7 +89,8 @@ function ComboCandidateList({
   if (controller.candidates.length === 0) {
     return (
       <p className="text-xs text-mist-500">
-        Học viên này chưa có ghi danh đang học nào. Ghi danh các khoá trước, rồi quay lại gộp combo.
+        Học viên này không còn khoá nào gộp được: chưa ghi danh, hoặc các khoá đã đóng tiền hay đã được giảm. Ghi
+        danh các khoá trước, rồi quay lại gộp combo.
       </p>
     );
   }

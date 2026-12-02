@@ -1,9 +1,7 @@
 import { useComboDiscountTiers, type CreateComboPayload } from "@/entities/billing";
-import { useCourses } from "@/entities/course";
-import { enrollmentClassLabel, useEnrollments } from "@/entities/enrollment";
 import { useStudents } from "@/entities/student";
-import { ENROLLMENT_STATUS } from "@/shared/api/schemas";
 import { useCreateCombo } from "@/modules/billing/api/use-billing-mutations";
+import { useComboCandidates } from "@/modules/billing/hooks/use-combo-candidates";
 import { createComboFormSchema } from "@/modules/billing/model/billing-forms";
 import {
   previewDiscountedTotal,
@@ -12,15 +10,8 @@ import {
 import { useZodForm } from "@/shared/lib/use-zod-form";
 import { useCallback, useMemo } from "react";
 
-/** Đủ cho một trung tâm; hai dropdown tham chiếu không cần phân trang (mirror các controller khác). */
+/** Đủ cho một trung tâm; dropdown tham chiếu không cần phân trang (mirror các controller khác). */
 const REFERENCE_PAGE_SIZE = 200;
-
-/** Một khoá đã chọn, kèm nhãn và học phí để dialog chỉ việc render (Mandate #2). */
-export interface ComboCandidate {
-  readonly enrollmentId: string;
-  readonly label: string;
-  readonly tuitionFee: number | null;
-}
 
 /**
  * Toàn bộ state/query/mutation của dialog tạo combo. Trình tự: chọn học viên → nạp ghi danh ACTIVE
@@ -30,7 +21,6 @@ export interface ComboCandidate {
 export function useCreateComboController(onCreated: () => void) {
   const createCombo = useCreateCombo();
   const students = useStudents(0, REFERENCE_PAGE_SIZE);
-  const courses = useCourses(0, REFERENCE_PAGE_SIZE);
   const tiers = useComboDiscountTiers();
 
   const form = useZodForm({
@@ -48,31 +38,7 @@ export function useCreateComboController(onCreated: () => void) {
   });
 
   const selectedStudentId = form.values.studentProfileId;
-  // Chỉ nạp khi đã chọn học viên: danh sách ghi danh của MỘT học viên, đã lọc ACTIVE ở server.
-  const enrollments = useEnrollments(
-    0,
-    REFERENCE_PAGE_SIZE,
-    selectedStudentId.length === 0 ? undefined : selectedStudentId,
-    undefined,
-    ENROLLMENT_STATUS.active,
-  );
-
-  const tuitionByCourseId = useMemo(() => {
-    const map = new Map<string, number | null>();
-    (courses.data?.items ?? []).forEach((course) => map.set(course.id, course.tuitionFee));
-    return map;
-  }, [courses.data]);
-
-  const candidates: readonly ComboCandidate[] = useMemo(
-    () =>
-      (enrollments.data?.items ?? []).map((enrollment) => ({
-        enrollmentId: enrollment.id,
-        label: enrollmentClassLabel(enrollment),
-        tuitionFee: tuitionByCourseId.get(enrollment.courseId) ?? null,
-      })),
-    [enrollments.data, tuitionByCourseId],
-  );
-
+  const { candidates, isLoadingCandidates } = useComboCandidates(selectedStudentId);
   const selectedIds = form.values.enrollmentIds;
 
   const totalOriginalAmount = useMemo(
@@ -111,7 +77,7 @@ export function useCreateComboController(onCreated: () => void) {
     students,
     candidates,
     selectedIds,
-    isLoadingCandidates: selectedStudentId.length > 0 && enrollments.isPending,
+    isLoadingCandidates,
     totalOriginalAmount,
     discountPercent,
     discountedTotal,
