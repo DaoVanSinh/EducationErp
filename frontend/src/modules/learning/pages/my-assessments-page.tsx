@@ -2,6 +2,7 @@ import { RequirePermission } from "@/entities/permission";
 import { useMyAssessmentsPageController } from "@/modules/learning/hooks/use-my-assessments-page-controller";
 import { AssessmentClassCard } from "@/modules/learning/ui/assessment-class-card";
 import { AssignmentSubmissionDialog } from "@/modules/learning/ui/assignment-submission-dialog";
+import { FinishedClassesSection } from "@/modules/learning/ui/finished-classes-section";
 import { ACCESS_RULE } from "@/shared/constants/permissions";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorNotice } from "@/shared/ui/error-notice";
@@ -46,7 +47,7 @@ function MyAssessmentsContent() {
   }
   return (
     <div className="flex flex-col gap-4">
-      {controller.classes.map((item) => (
+      {controller.activeClasses.map((item) => (
         <AssessmentClassCard
           key={item.enrollmentId}
           item={item}
@@ -54,6 +55,13 @@ function MyAssessmentsContent() {
           onOpenAssignment={controller.openAssignment}
         />
       ))}
+      <FinishedClassesSection
+        classes={controller.finishedClasses}
+        open={controller.finishedOpen}
+        today={controller.today}
+        onToggle={controller.toggleFinished}
+        onOpenAssignment={controller.openAssignment}
+      />
       {controller.selectedAssignment ? (
         <AssignmentSubmissionDialog
           key={controller.selectedAssignment.assignmentId}

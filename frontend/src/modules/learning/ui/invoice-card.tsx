@@ -3,7 +3,7 @@ import {
   invoiceTitle,
   PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS,
-  PAYMENT_STATUS_LABEL,
+  paymentStatusLabel,
   type InvoiceDetail,
 } from "@/entities/billing";
 import { canPayOnline, invoiceTone } from "@/modules/learning/model/learning-rules";
@@ -89,7 +89,7 @@ function PaymentHistory({ payments }: { readonly payments: InvoiceDetail["paymen
         <li key={payment.id} className="flex flex-wrap justify-between gap-2 text-xs text-mist-400">
           <span>
             {formatter.dateTime(payment.paidAt ?? payment.createdAt)} · {PAYMENT_METHOD_LABEL[payment.method]}
-            {payment.status === PAYMENT_STATUS.success ? null : ` · ${PAYMENT_STATUS_LABEL[payment.status]}`}
+            {payment.status === PAYMENT_STATUS.success ? null : ` · ${paymentStatusLabel(payment)}`}
           </span>
           <span className="font-semibold text-mist-100">{formatter.money(payment.amount)}</span>
         </li>
