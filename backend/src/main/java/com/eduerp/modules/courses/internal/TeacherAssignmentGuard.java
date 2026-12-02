@@ -55,6 +55,14 @@ public class TeacherAssignmentGuard {
         if (!plan.branchId().equals(identity.homeBranchOf(teacherId).orElse(null))) {
             throw new AppValidationException(FIELD, "Giáo viên chỉ dạy lớp thuộc chi nhánh chủ quản của mình");
         }
+        requireNoScheduleClash(teacherId, plan);
+    }
+
+    /**
+     * Chỉ kiểm tra trùng giờ, không kiểm tra lại lương/chi nhánh: dùng khi sửa lịch hoặc ngày của lớp mà giữ nguyên
+     * giáo viên. Thiếu bước này thì đổi lịch lớp A chồng lên lớp B của cùng giáo viên vẫn lưu được.
+     */
+    public void requireNoScheduleClash(UUID teacherId, ClassPlan plan) {
         classes.findAllByTeacherIdAndStatusIn(teacherId, OPEN_STATUSES).stream()
                 .filter(other -> !other.getId().equals(plan.excludedClassId()))
                 .filter(other -> overlaps(other, plan))

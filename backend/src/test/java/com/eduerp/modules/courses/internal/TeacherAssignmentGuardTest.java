@@ -124,6 +124,17 @@ class TeacherAssignmentGuardTest {
                 .isInstanceOf(AppValidationException.class).hasMessageContaining("K-KHAC");
     }
 
+    /** Sửa lịch lớp mà giữ giáo viên: vẫn phải chặn trùng giờ, kể cả khi giáo viên nay đã hết điều kiện phân công. */
+    @Test
+    void theClashCheckAloneStillRejectsAnOverlapWhenOnlyTheScheduleChanges() {
+        var clashing = otherClass(UUID.randomUUID(), LocalTime.of(19, 0), LocalTime.of(21, 0));
+        when(classes.findAllByTeacherIdAndStatusIn(eq(accountId), any())).thenReturn(List.of(clashing));
+        when(eligibility.assignmentProblem(accountId)).thenReturn(Optional.of("Giáo viên chưa có lương"));
+
+        assertThatThrownBy(() -> guard.requireNoScheduleClash(accountId, plan))
+                .isInstanceOf(AppValidationException.class).hasMessageContaining("K-KHAC");
+    }
+
     @Test
     void acceptsBackToBackClassesAndIgnoresTheClassBeingEdited() {
         var next = otherClass(UUID.randomUUID(), LocalTime.of(20, 0), LocalTime.of(22, 0));

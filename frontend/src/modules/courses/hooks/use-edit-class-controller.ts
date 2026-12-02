@@ -1,6 +1,7 @@
 import { CLASS_STATUS, type ClassSummary } from "@/entities/class";
 import { useCourses } from "@/entities/course";
 import { useUpdateClass } from "@/modules/courses/api/use-courses-mutations";
+import { useTeacherClashes } from "@/modules/courses/hooks/use-teacher-clashes";
 import { useTeacherOptions } from "@/modules/courses/hooks/use-teacher-options";
 import { planEndDate } from "@/modules/courses/model/class-end-date-plan";
 import { updateClassFormSchema } from "@/modules/courses/model/courses-forms";
@@ -49,6 +50,8 @@ export function useEditClassController({ cls, onClose }: { readonly cls: ClassSu
     },
   });
 
+  const teacherClashes = useTeacherClashes(form.values.teacherId, form.values, cls.id);
+
   const sessionCount =
     courses.data?.items.find((course) => course.id === cls.courseId)?.standardSessionCount ?? null;
 
@@ -74,6 +77,7 @@ export function useEditClassController({ cls, onClose }: { readonly cls: ClassSu
     setValue,
     endDateHint: planEndDate(form.values.startDate, form.values.schedule, sessionCount).hint,
     teacherOptions,
+    teacherClashes,
     showTeacherEffectiveFrom: !enrolling && form.values.teacherId !== cls.teacherId,
     minTeacherEffectiveFrom: cls.startDate,
     today: todayLocalIsoDate(),

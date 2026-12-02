@@ -7,7 +7,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.eduerp.core.exception.AppValidationException;
 import com.eduerp.modules.courses.ClassLifecycleException;
 import com.eduerp.modules.courses.CoursesConstants.ClassStatus;
+import com.eduerp.modules.courses.CoursesConstants.DayOfWeek;
+import com.eduerp.modules.courses.dto.WeeklyScheduleSlot;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +82,37 @@ class ClassLifecycleRulesTest {
         assertThatThrownBy(() -> ClassLifecycleRules.requireSeatsCoverEnrolled(8, 9))
                 .isInstanceOf(ClassLifecycleException.SeatsBelowEnrolled.class);
         assertThatCode(() -> ClassLifecycleRules.requireValidPlan(5, 20, TODAY, TODAY.plusMonths(3)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void aSessionMustEndAfterItStarts() {
+        var evening = new WeeklyScheduleSlot(DayOfWeek.TUE, LocalTime.of(18, 0), LocalTime.of(19, 30));
+        var zeroLength = new WeeklyScheduleSlot(DayOfWeek.FRI, LocalTime.of(20, 0), LocalTime.of(20, 0));
+        var backwards = new WeeklyScheduleSlot(DayOfWeek.FRI, LocalTime.of(20, 0), LocalTime.of(18, 30));
+
+        assertThatCode(() -> ClassLifecycleRules.requireValidSchedule(List.of(evening))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> ClassLifecycleRules.requireValidSchedule(List.of(evening, zeroLength)))
+                .isInstanceOf(AppValidationException.class);
+        assertThatThrownBy(() -> ClassLifecycleRules.requireValidSchedule(List.of(backwards)))
+                .isInstanceOf(AppValidationException.class);
+    }
+
+    @Test
+    void twoSessionsOfTheSameClassMustNotOverlapOnTheSameDay() {
+        var mondayEvening = new WeeklyScheduleSlot(DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(19, 30));
+        var sameAgain = new WeeklyScheduleSlot(DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(19, 30));
+        var overlapping = new WeeklyScheduleSlot(DayOfWeek.MON, LocalTime.of(19, 0), LocalTime.of(20, 30));
+        var backToBack = new WeeklyScheduleSlot(DayOfWeek.MON, LocalTime.of(19, 30), LocalTime.of(21, 0));
+        var wednesday = new WeeklyScheduleSlot(DayOfWeek.WED, LocalTime.of(18, 0), LocalTime.of(19, 30));
+
+        assertThatThrownBy(() -> ClassLifecycleRules.requireValidSchedule(List.of(mondayEvening, sameAgain)))
+                .isInstanceOf(AppValidationException.class);
+        assertThatThrownBy(() -> ClassLifecycleRules.requireValidSchedule(List.of(mondayEvening, overlapping)))
+                .isInstanceOf(AppValidationException.class);
+        assertThatCode(() -> ClassLifecycleRules.requireValidSchedule(List.of(mondayEvening, backToBack)))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> ClassLifecycleRules.requireValidSchedule(List.of(mondayEvening, wednesday)))
                 .doesNotThrowAnyException();
     }
 }

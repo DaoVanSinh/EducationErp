@@ -54,9 +54,13 @@ public class UpdateClass {
         }
         ClassLifecycleRules.requireValidPlan(request.minSeats(), request.maxSeats(), request.startDate(),
                 request.endDate());
+        ClassLifecycleRules.requireValidSchedule(request.schedule());
+        var plan = new TeacherAssignmentGuard.ClassPlan(existing.getBranchId(), request.schedule(),
+                request.startDate(), request.endDate(), classId);
         if (teacherChanged) {
-            teacherGuard.requireAssignable(request.teacherId(), new TeacherAssignmentGuard.ClassPlan(
-                    existing.getBranchId(), request.schedule(), request.startDate(), request.endDate(), classId));
+            teacherGuard.requireAssignable(request.teacherId(), plan);
+        } else {
+            teacherGuard.requireNoScheduleClash(request.teacherId(), plan);
         }
         if (enrolling) {
             applyEnrollmentTerms(classId, existing, request);

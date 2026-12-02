@@ -3,6 +3,7 @@ import { useCourses } from "@/entities/course";
 import { usePermissions } from "@/entities/permission";
 import { useRbacCatalog } from "@/entities/rbac-catalog";
 import { useCreateClass } from "@/modules/courses/api/use-courses-mutations";
+import { useTeacherClashes } from "@/modules/courses/hooks/use-teacher-clashes";
 import { useTeacherOptions } from "@/modules/courses/hooks/use-teacher-options";
 import { planEndDate } from "@/modules/courses/model/class-end-date-plan";
 import { createClassFormSchema } from "@/modules/courses/model/courses-forms";
@@ -49,6 +50,7 @@ export function useCreateClassController({ onClose }: { readonly onClose: () => 
   });
 
   const teacherOptions = useTeacherOptions(form.values.branchId);
+  const teacherClashes = useTeacherClashes(form.values.teacherId, form.values);
   const courseList = courses.data?.items ?? [];
   const sessionCountOf = (courseId: string) =>
     courseList.find((course) => course.id === courseId)?.standardSessionCount ?? null;
@@ -80,6 +82,7 @@ export function useCreateClassController({ onClose }: { readonly onClose: () => 
     endDateHint: planEndDate(form.values.startDate, form.values.schedule, sessionCountOf(form.values.courseId)).hint,
     courses: courseList,
     teacherOptions,
+    teacherClashes,
     teacherHint:
       form.values.branchId.length === 0 ? "Chọn chi nhánh trước." : "Giáo viên thuộc chi nhánh này, đã thiết lập lương.",
     canChooseBranch,

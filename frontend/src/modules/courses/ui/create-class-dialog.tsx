@@ -1,6 +1,7 @@
 import { useCreateClassController } from "@/modules/courses/hooks/use-create-class-controller";
 import { ClassPlanFields } from "@/modules/courses/ui/class-plan-fields";
 import { ScheduleSlotEditor } from "@/modules/courses/ui/schedule-slot-editor";
+import { TeacherClashNotice } from "@/modules/courses/ui/teacher-clash-notice";
 import { ErrorNotice } from "@/shared/ui/error-notice";
 import { listFieldError } from "@/shared/lib/use-zod-form";
 import { FormField } from "@/shared/ui/form-field";
@@ -88,6 +89,7 @@ export function CreateClassDialog({ open, onClose }: CreateClassDialogProps) {
         >
           <ScheduleSlotEditor slots={values.schedule} onChange={(slots) => setValue("schedule", slots)} />
         </FormField>
+        <TeacherClashNotice clashes={controller.teacherClashes} />
       </form>
 
       <footer className="flex justify-end gap-2">

@@ -1,4 +1,5 @@
 import { DAY_OF_WEEK } from "@/entities/class";
+import { hasOverlappingSlots, isEndAfterStart } from "@/modules/courses/model/session-time";
 import {
   REQUIRED_TOTAL_WEIGHT_PERCENT,
   WEIGHT_TOLERANCE,
@@ -9,19 +10,28 @@ import { z } from "zod";
 const COURSE_CODE_PATTERN = /^[A-Z][A-Z0-9-]*$/;
 const CLASS_CODE_PATTERN = /^[A-Z][A-Z0-9-]*$/;
 
-const scheduleSlotFormSchema = z.object({
-  dayOfWeek: z.enum([
-    DAY_OF_WEEK.mon,
-    DAY_OF_WEEK.tue,
-    DAY_OF_WEEK.wed,
-    DAY_OF_WEEK.thu,
-    DAY_OF_WEEK.fri,
-    DAY_OF_WEEK.sat,
-    DAY_OF_WEEK.sun,
-  ]),
-  startTime: z.string().min(1, "Chọn giờ bắt đầu"),
-  endTime: z.string().min(1, "Chọn giờ kết thúc"),
-});
+const scheduleSlotFormSchema = z
+  .object({
+    dayOfWeek: z.enum([
+      DAY_OF_WEEK.mon,
+      DAY_OF_WEEK.tue,
+      DAY_OF_WEEK.wed,
+      DAY_OF_WEEK.thu,
+      DAY_OF_WEEK.fri,
+      DAY_OF_WEEK.sat,
+      DAY_OF_WEEK.sun,
+    ]),
+    startTime: z.string().min(1, "Chọn giờ bắt đầu"),
+    endTime: z.string().min(1, "Chọn giờ kết thúc"),
+  })
+  .refine((slot) => isEndAfterStart(slot.startTime, slot.endTime), {
+    path: ["endTime"],
+    message: "Giờ kết thúc phải sau giờ bắt đầu",
+  });
+
+const scheduleFormSchema = z
+  .array(scheduleSlotFormSchema)
+  .refine((slots) => !hasOverlappingSlots(slots), { message: "Hai buổi trong lịch bị trùng giờ cùng một thứ" });
 
 const gradeColumnFormSchema = z.object({
   /** null = cột MỚI; khớp một cột đang có = SỬA TẠI CHỖ, giữ nguyên id để điểm đã nhập cho cột đó
@@ -162,7 +172,7 @@ export const createClassFormSchema = z
     minSeats: seatCount("Nhập sĩ số tối thiểu để khai giảng"),
     startDate: z.string().min(1, "Chọn ngày khai giảng"),
     endDate: optionalDate,
-    schedule: z.array(scheduleSlotFormSchema),
+    schedule: scheduleFormSchema,
   })
   .superRefine(refinePlan);
 
@@ -174,6 +184,6 @@ export const updateClassFormSchema = z
     minSeats: seatCount("Nhập sĩ số tối thiểu để khai giảng"),
     startDate: z.string().min(1, "Chọn ngày khai giảng"),
     endDate: optionalDate,
-    schedule: z.array(scheduleSlotFormSchema),
+    schedule: scheduleFormSchema,
   })
   .superRefine(refinePlan);

@@ -62,6 +62,7 @@ public class CreateClass {
         }
         ClassLifecycleRules.requireValidPlan(request.minSeats(), request.maxSeats(), request.startDate(),
                 request.endDate());
+        ClassLifecycleRules.requireValidSchedule(request.schedule());
         ClassLifecycleRules.requireStartDateNotPast(request.startDate(), clock.today());
         teacherGuard.requireAssignable(request.teacherId(), new TeacherAssignmentGuard.ClassPlan(request.branchId(),
                 request.schedule(), request.startDate(), request.endDate(), null));
