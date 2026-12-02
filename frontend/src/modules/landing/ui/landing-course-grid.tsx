@@ -1,4 +1,6 @@
 import type { CourseFilterCategory } from "@/modules/landing/hooks/use-landing-catalog-filter";
+import { useShowMore } from "@/modules/landing/hooks/use-show-more";
+import { LandingShowMoreButton } from "@/modules/landing/ui/landing-show-more-button";
 import { LANDING_SECTION_ID, type LandingCourse } from "@/modules/landing/model/landing-schema";
 import { LandingCourseCard } from "@/modules/landing/ui/landing-course-card";
 import { LandingSectionHeader } from "@/modules/landing/ui/landing-section-header";
@@ -26,6 +28,9 @@ export function LandingCourseGrid({
   onSearchChange,
   onOpenCourseDetail,
 }: LandingCourseGridProps) {
+  // Đổi cơ sở hoặc từ khoá thì về 6 khoá đầu của kết quả mới.
+  const showMore = useShowMore(filteredCourses, LANDING_SECTION_ID.courses, `${selectedCategory}|${searchQuery}`);
+
   return (
     <section id={LANDING_SECTION_ID.courses} className="bg-[#fffaf5] py-20 lg:py-24">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
@@ -97,7 +102,7 @@ export function LandingCourseGrid({
 
         {!isLoading && filteredCourses.length > 0 && (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredCourses.map((course, index) => (
+            {showMore.visibleItems.map((course, index) => (
               <LandingCourseCard
                 key={course.id}
                 course={course}
@@ -106,6 +111,16 @@ export function LandingCourseGrid({
               />
             ))}
           </div>
+        )}
+
+        {!isLoading && (
+          <LandingShowMoreButton
+            hiddenCount={showMore.hiddenCount}
+            canCollapse={showMore.canCollapse}
+            noun="khoá học"
+            onShowMore={showMore.showMore}
+            onCollapse={showMore.collapse}
+          />
         )}
       </div>
     </section>
