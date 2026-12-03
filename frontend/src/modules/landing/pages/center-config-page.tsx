@@ -59,7 +59,7 @@ export function CenterConfigPage() {
           rel="noreferrer"
           className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-700 transition-colors hover:bg-orange-100"
         >
-          <span>Mở Trang chủ giới thiệu (/)</span>
+          <span>Mở Trang chủ giới thiệu</span>
           <ExternalLink className="h-4 w-4" />
         </Link>
       </div>
