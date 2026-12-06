@@ -1,6 +1,7 @@
 import {
   INVOICE_STATUS_LABEL,
   invoiceTitle,
+  LoyaltyDiscountNote,
   PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS,
   paymentStatusLabel,
@@ -36,6 +37,7 @@ export function InvoiceCard({ detail, courseName, onPayVnpay, isPaying }: Invoic
         <Badge tone={invoiceTone(invoice.status)}>{INVOICE_STATUS_LABEL[invoice.status]}</Badge>
       </header>
 
+      <LoyaltyDiscountNote invoice={invoice} />
       <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
         <Amount label="Phải đóng" value={invoice.amount} />
         <Amount label="Đã đóng" value={invoice.amountPaid} />

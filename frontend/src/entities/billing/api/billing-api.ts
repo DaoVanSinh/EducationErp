@@ -5,6 +5,7 @@ import {
   groupRegistrationSchema,
   invoiceDetailSchema,
   invoiceSummarySchema,
+  loyaltyDiscountTierSchema,
   paymentSchema,
   payUrlSchema,
   type CreateComboDiscountTierPayload,
@@ -12,10 +13,12 @@ import {
   type CreateComboPayload,
   type CreateGroupRegistrationPayload,
   type CreateInvoicePayload,
+  type CreateLoyaltyDiscountTierPayload,
   type ExtendInvoiceDuePayload,
   type InitiateOnlinePaymentPayload,
   type RecordManualPaymentPayload,
   type UpdateComboDiscountTierPayload,
+  type UpdateLoyaltyDiscountTierPayload,
 } from "@/entities/billing/model/billing-schema";
 import { apiClient } from "@/shared/api/api-client";
 import { pageResponseSchema } from "@/shared/api/schemas";
@@ -25,6 +28,7 @@ import { z } from "zod";
 const invoicePageSchema = pageResponseSchema(invoiceSummarySchema);
 const comboPageSchema = pageResponseSchema(comboSchema);
 const comboDiscountTierListSchema = z.array(comboDiscountTierSchema);
+const loyaltyDiscountTierListSchema = z.array(loyaltyDiscountTierSchema);
 const groupRegistrationPageSchema = pageResponseSchema(groupRegistrationSchema);
 
 export const billingApi = {
@@ -134,6 +138,24 @@ export const billingApi = {
   async updateComboDiscountTier(tierId: string, payload: UpdateComboDiscountTierPayload) {
     return comboDiscountTierSchema.parse(
       await apiClient.patch<unknown>(API_ROUTE.billing.comboDiscountTier(tierId), payload),
+    );
+  },
+
+  async listLoyaltyDiscountTiers() {
+    return loyaltyDiscountTierListSchema.parse(
+      await apiClient.get<unknown>(API_ROUTE.billing.loyaltyDiscountTiers),
+    );
+  },
+
+  async createLoyaltyDiscountTier(payload: CreateLoyaltyDiscountTierPayload) {
+    return loyaltyDiscountTierSchema.parse(
+      await apiClient.post<unknown>(API_ROUTE.billing.loyaltyDiscountTiers, payload),
+    );
+  },
+
+  async updateLoyaltyDiscountTier(tierId: string, payload: UpdateLoyaltyDiscountTierPayload) {
+    return loyaltyDiscountTierSchema.parse(
+      await apiClient.patch<unknown>(API_ROUTE.billing.loyaltyDiscountTier(tierId), payload),
     );
   },
 

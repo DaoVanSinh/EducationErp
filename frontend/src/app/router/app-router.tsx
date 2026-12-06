@@ -87,6 +87,9 @@ const ComboDetailPage = lazy(() =>
 const ComboDiscountTiersPage = lazy(() =>
   import("@/modules/billing").then((module) => ({ default: module.ComboDiscountTiersPage })),
 );
+const LoyaltyDiscountTiersPage = lazy(() =>
+  import("@/modules/billing").then((module) => ({ default: module.LoyaltyDiscountTiersPage })),
+);
 const GradebookPage = lazy(() =>
   import("@/modules/academic").then((module) => ({ default: module.GradebookPage })),
 );
@@ -196,6 +199,7 @@ export function AppRouter() {
           <Route path={APP_ROUTE.groupRegistrations} element={<GroupRegistrationsPage />} />
           <Route path={APP_ROUTE.comboDetail} element={<ComboDetailPage />} />
           <Route path={APP_ROUTE.comboDiscountTiers} element={<ComboDiscountTiersPage />} />
+          <Route path={APP_ROUTE.loyaltyDiscountTiers} element={<LoyaltyDiscountTiersPage />} />
           <Route path={APP_ROUTE.classGradebook} element={<GradebookPage />} />
           <Route path={APP_ROUTE.classProgress} element={<ClassProgressPage />} />
           <Route path={APP_ROUTE.roles} element={<RolesPage />} />

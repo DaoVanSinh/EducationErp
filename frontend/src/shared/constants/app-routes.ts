@@ -28,6 +28,7 @@ export const APP_ROUTE = {
   comboDetail: "/admin/billing/combos/:comboId",
   groupRegistrations: "/admin/billing/group-registrations",
   comboDiscountTiers: "/admin/billing/combo-discount-tiers",
+  loyaltyDiscountTiers: "/admin/billing/loyalty-discount-tiers",
   classGradebook: "/admin/academic/classes/:classId/gradebook",
   classProgress: "/admin/academic/classes/:classId/progress",
   /** Cổng giảng dạy - lớp giáo viên đang đăng nhập được phân công dạy. */

@@ -3,7 +3,9 @@ package com.eduerp.modules.billing.internal.rules;
 import com.eduerp.modules.billing.BillingConstants;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 
@@ -44,6 +46,15 @@ public final class BillingRules {
         var multiplier = BigDecimal.ONE.subtract(
                 percent(discountPercent).divide(ONE_HUNDRED, DISCOUNT_MATH_SCALE, RoundingMode.HALF_UP));
         return money(totalOriginalAmount.multiply(multiplier));
+    }
+
+    /**
+     * Mốc bắt đầu cửa sổ tính chi tiêu: lùi {@link BillingConstants.Limits#LOYALTY_WINDOW_MONTHS} tháng theo lịch
+     * của trung tâm (không phải 365 ngày, để năm nhuận không lệch một ngày).
+     */
+    public static Instant loyaltyWindowStart(Instant now) {
+        return now.atZone(ZoneId.of(BillingConstants.Schedules.CENTER_ZONE_ID))
+                .minusMonths(BillingConstants.Limits.LOYALTY_WINDOW_MONTHS).toInstant();
     }
 
     /** Hạn đóng học phí của một lớp khai giảng ngày {@code startDate}. */

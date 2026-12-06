@@ -82,6 +82,11 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         label: "Bậc giảm giá combo & nhóm",
         requirement: ACCESS_RULE.readInvoice,
       },
+      {
+        path: APP_ROUTE.loyaltyDiscountTiers,
+        label: "Ưu đãi chi tiêu lớn",
+        requirement: ACCESS_RULE.readInvoice,
+      },
     ],
   },
   {

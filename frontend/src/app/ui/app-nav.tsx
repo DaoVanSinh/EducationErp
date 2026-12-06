@@ -7,6 +7,7 @@ import { m } from "framer-motion";
 import {
   AlertTriangle,
   BadgePercent,
+  Gem,
   Banknote,
   BookOpen,
   Bot,
@@ -44,6 +45,7 @@ const NAV_ICON: Record<string, ReactNode> = {
   [APP_ROUTE.combos]: <Package size={18} aria-hidden />,
   [APP_ROUTE.groupRegistrations]: <Users size={18} aria-hidden />,
   [APP_ROUTE.comboDiscountTiers]: <BadgePercent size={18} aria-hidden />,
+  [APP_ROUTE.loyaltyDiscountTiers]: <Gem size={18} aria-hidden />,
   [APP_ROUTE.roles]: <ShieldCheck size={18} aria-hidden />,
   [APP_ROUTE.profile]: <UserCircle size={18} aria-hidden />,
   [APP_ROUTE.mcpConnector]: <Bot size={18} aria-hidden />,

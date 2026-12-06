@@ -247,6 +247,11 @@ public final class AccessConstants {
                 + Actions.CREATE + MINIMUM_SCOPE + CHECK_SUFFIX;
         public static final String UPDATE_COMBO_DISCOUNT_TIER = CHECK_PREFIX + Resources.INVOICE + CHECK_SEPARATOR
                 + Actions.UPDATE + MINIMUM_SCOPE + CHECK_SUFFIX;
+        /** Ưu đãi chi tiêu lớn là cấu hình marketing toàn hệ thống: cùng mức ORGANIZATION như bậc combo. */
+        public static final String CREATE_LOYALTY_DISCOUNT_TIER = CHECK_PREFIX + Resources.INVOICE + CHECK_SEPARATOR
+                + Actions.CREATE + MINIMUM_SCOPE + CHECK_SUFFIX;
+        public static final String UPDATE_LOYALTY_DISCOUNT_TIER = CHECK_PREFIX + Resources.INVOICE + CHECK_SEPARATOR
+                + Actions.UPDATE + MINIMUM_SCOPE + CHECK_SUFFIX;
         public static final String UPDATE_INVOICE = CHECK_PREFIX + Resources.INVOICE + CHECK_SEPARATOR
                 + Actions.UPDATE + MINIMUM_SCOPE_BRANCH + CHECK_SUFFIX;
 

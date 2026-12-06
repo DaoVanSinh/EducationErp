@@ -9,6 +9,8 @@ export { useGroupRegistrations } from "@/entities/billing/api/use-group-registra
 export { useInvoiceDetail } from "@/entities/billing/api/use-invoice-detail";
 export { useInvoiceDetails } from "@/entities/billing/api/use-invoice-details";
 export { useInvoices } from "@/entities/billing/api/use-invoices";
+export { useLoyaltyDiscountTiers } from "@/entities/billing/api/use-loyalty-discount-tiers";
+export { LoyaltyDiscountNote } from "@/entities/billing/ui/loyalty-discount-note";
 export { usePaymentStatus } from "@/entities/billing/api/use-payment-status";
 export {
   comboDetailSchema,
@@ -20,6 +22,8 @@ export {
   invoiceDetailSchema,
   invoiceSummarySchema,
   invoiceTitle,
+  LOYALTY_WINDOW_MONTHS,
+  loyaltyDiscountTierSchema,
   MAX_EXTENSION_REASON_LENGTH,
   MAX_PAYMENT_NOTE_LENGTH,
   MIN_COMBO_ENROLLMENTS,
@@ -44,11 +48,13 @@ export {
   type GroupRegistration,
   type GroupRegistrationMember,
   type CreateInvoicePayload,
+  type CreateLoyaltyDiscountTierPayload,
   type ExtendInvoiceDuePayload,
   type InitiateOnlinePaymentPayload,
   type InvoiceDetail,
   type InvoiceStatus,
   type InvoiceSummary,
+  type LoyaltyDiscountTier,
   type OfflinePaymentMethod,
   type OnlineGateway,
   type Payment,
@@ -56,4 +62,5 @@ export {
   type PaymentStatus,
   type RecordManualPaymentPayload,
   type UpdateComboDiscountTierPayload,
+  type UpdateLoyaltyDiscountTierPayload,
 } from "@/entities/billing/model/billing-schema";

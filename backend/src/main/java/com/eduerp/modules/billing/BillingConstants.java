@@ -71,6 +71,9 @@ public final class BillingConstants {
 
         /** Khớp cột {@code payments.note VARCHAR(255)} (V35): số phiếu thu, nội dung chuyển khoản... */
         public static final int MAX_PAYMENT_NOTE_LENGTH = 255;
+
+        /** Ưu đãi chi tiêu lớn: chỉ cộng tiền đã đóng thành công trong chừng này tháng gần nhất. */
+        public static final int LOYALTY_WINDOW_MONTHS = 12;
     }
 
     /** Cron phải là hằng biên dịch để nhét được vào {@code @Scheduled} - không hardcode trong annotation. */

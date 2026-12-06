@@ -12,6 +12,21 @@ import org.springframework.http.HttpStatus;
 class BillingExceptionTest {
 
     @Test
+    void duplicateLoyaltyTierIsConflict() {
+        var ex = new LoyaltyDiscountTierAlreadyExistsException(new BigDecimal("15000000"));
+        assertThat(ex.getErrorCode()).isEqualTo("BILLING_LOYALTY_DISCOUNT_TIER_ALREADY_EXISTS");
+        assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(ex.getMessage()).contains("15000000");
+    }
+
+    @Test
+    void unknownLoyaltyTierIsNotFound() {
+        var ex = new LoyaltyDiscountTierNotFoundException(UUID.randomUUID());
+        assertThat(ex.getErrorCode()).isEqualTo("BILLING_LOYALTY_DISCOUNT_TIER_NOT_FOUND");
+        assertThat(ex.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void invoiceNotFoundIsNotFound() {
         var ex = new InvoiceNotFoundException(UUID.randomUUID());
         assertThat(ex.getErrorCode()).isEqualTo("BILLING_INVOICE_NOT_FOUND");

@@ -119,6 +119,10 @@ export const invoiceSummarySchema = z.object({
   extensionReason: z.string().nullable(),
   /** Tài khoản học viên, để danh sách quá hạn tạm đóng được. */
   studentAccountId: z.string().uuid().nullable(),
+  /** Giá trước ưu đãi chi tiêu lớn; null khi hoá đơn không có ưu đãi này. */
+  originalAmount: z.number().nullable(),
+  /** Cùng null hoặc cùng có với originalAmount. */
+  loyaltyDiscountPercent: z.number().nullable(),
 });
 
 export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
@@ -229,6 +233,19 @@ export const comboDiscountTierSchema = z.object({
 
 export type ComboDiscountTier = z.infer<typeof comboDiscountTierSchema>;
 
+/** Khớp BillingConstants.Limits.LOYALTY_WINDOW_MONTHS: chỉ tính tiền đã đóng trong chừng này tháng gần nhất. */
+export const LOYALTY_WINDOW_MONTHS = 12;
+
+/** Khớp LoyaltyDiscountTierResponse ở backend. */
+export const loyaltyDiscountTierSchema = z.object({
+  id: z.string().uuid(),
+  minSpentAmount: z.number(),
+  discountPercent: z.number(),
+  active: z.boolean(),
+});
+
+export type LoyaltyDiscountTier = z.infer<typeof loyaltyDiscountTierSchema>;
+
 /** Khớp BillingConstants.Limits.MIN_MEMBERS_PER_GROUP - dưới mốc này backend trả BILLING_GROUP_MINIMUM_SIZE. */
 export const MIN_GROUP_MEMBERS = 2;
 
@@ -277,6 +294,16 @@ export interface CreateComboDiscountTierPayload {
 }
 
 export interface UpdateComboDiscountTierPayload {
+  readonly discountPercent: number;
+  readonly active: boolean;
+}
+
+export interface CreateLoyaltyDiscountTierPayload {
+  readonly minSpentAmount: number;
+  readonly discountPercent: number;
+}
+
+export interface UpdateLoyaltyDiscountTierPayload {
   readonly discountPercent: number;
   readonly active: boolean;
 }

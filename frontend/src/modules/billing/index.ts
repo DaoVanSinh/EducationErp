@@ -1,5 +1,6 @@
 export { ComboDetailPage } from "@/modules/billing/pages/combo-detail-page";
 export { ComboDiscountTiersPage } from "@/modules/billing/pages/combo-discount-tiers-page";
+export { LoyaltyDiscountTiersPage } from "@/modules/billing/pages/loyalty-discount-tiers-page";
 export { CombosPage } from "@/modules/billing/pages/combos-page";
 export { GroupRegistrationsPage } from "@/modules/billing/pages/group-registrations-page";
 export { InvoiceDetailPage } from "@/modules/billing/pages/invoice-detail-page";

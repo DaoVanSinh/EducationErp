@@ -12,7 +12,8 @@ public sealed class BillingException extends AppException
         PaymentGatewayUnavailableException, InvoiceHasPendingPaymentException, MinimumComboSizeException,
         StudentMismatchInComboException, EnrollmentAlreadyInComboException,
         ComboDiscountTierNotConfiguredException, ComboDiscountTierNotFoundException,
-        ComboDiscountTierAlreadyExistsException, ComboNotFoundException, ComboHasInvoicesException,
+        ComboDiscountTierAlreadyExistsException, LoyaltyDiscountTierNotFoundException,
+        LoyaltyDiscountTierAlreadyExistsException, ComboNotFoundException, ComboHasInvoicesException,
         MinimumGroupSizeException, GroupMemberMismatchException, EnrollmentAlreadyDiscountedException,
         EnrollmentAlreadyInvoicedException, EnrollmentBilledByComboException, GroupRegistrationNotFoundException,
         GroupRegistrationHasInvoicesException {

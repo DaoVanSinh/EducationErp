@@ -1,4 +1,4 @@
-import { INVOICE_STATUS_LABEL, invoiceTitle } from "@/entities/billing";
+import { INVOICE_STATUS_LABEL, invoiceTitle, LoyaltyDiscountNote } from "@/entities/billing";
 import { Can, RequirePermission } from "@/entities/permission";
 import { useInvoiceDetailController } from "@/modules/billing/hooks/use-invoice-detail-controller";
 import { ManualPaymentDialog } from "@/modules/billing/ui/manual-payment-dialog";
@@ -42,8 +42,9 @@ export function InvoiceDetailPage() {
                   <Badge tone="accent">Đã gia hạn: {controller.detail.data.invoice.extensionReason}</Badge>
                 ) : null}
               </div>
+              <LoyaltyDiscountNote invoice={controller.detail.data.invoice} />
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <AmountCell label="Số tiền" value={controller.detail.data.invoice.amount} />
+                <AmountCell label="Phải thu" value={controller.detail.data.invoice.amount} />
                 <AmountCell label="Đã thu" value={controller.detail.data.invoice.amountPaid} />
                 <AmountCell label="Còn lại" value={controller.remaining} />
               </dl>

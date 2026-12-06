@@ -44,6 +44,20 @@ export const extendInvoiceFormSchema = z.object({
     .max(MAX_EXTENSION_REASON_LENGTH, `Lý do tối đa ${MAX_EXTENSION_REASON_LENGTH} ký tự`),
 });
 
+/** Mốc là số đồng nguyên, khớp CreateLoyaltyDiscountTierRequest (@DecimalMin("1"), NUMERIC(14,0)). */
+export const loyaltyDiscountTierFormSchema = z.object({
+  minSpentAmount: z
+    .string()
+    .min(1, "Nhập số tiền đã chi tối thiểu")
+    .transform((value) => Number(value))
+    .refine((value) => Number.isInteger(value) && value >= 1, "Số tiền phải là số đồng nguyên lớn hơn 0"),
+  discountPercent: z
+    .string()
+    .min(1, "Nhập % giảm")
+    .transform((value) => Number(value))
+    .refine((value) => Number.isFinite(value) && value >= 0 && value <= 100, "% giảm phải trong 0-100"),
+});
+
 export const comboDiscountTierFormSchema = z.object({
   minCourseCount: z
     .string()

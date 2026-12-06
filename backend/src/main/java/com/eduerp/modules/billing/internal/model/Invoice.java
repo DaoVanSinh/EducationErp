@@ -79,6 +79,13 @@ public class Invoice {
     @Column(name = "extension_reason", length = BillingConstants.Limits.MAX_EXTENSION_REASON_LENGTH)
     private String extensionReason;
 
+    /** Giá trước ưu đãi chi tiêu lớn. Null nghĩa là hoá đơn không có ưu đãi này, {@code amount} là giá gốc. */
+    @Column(name = "original_amount", updatable = false)
+    private BigDecimal originalAmount;
+
+    @Column(name = "loyalty_discount_percent", updatable = false)
+    private BigDecimal loyaltyDiscountPercent;
+
     public Invoice(UUID enrollmentId, UUID studentProfileId, UUID courseId, UUID branchId, int installmentNumber,
             BigDecimal amount, LocalDate dueDate, UUID createdByAccountId) {
         this(studentProfileId, branchId, installmentNumber, amount, dueDate, createdByAccountId);
@@ -111,6 +118,24 @@ public class Invoice {
         this.amountPaid = BillingRules.money(BigDecimal.ZERO);
         this.status = BillingConstants.InvoiceStatus.UNPAID;
         this.issuedAt = Instant.now();
+    }
+
+    /**
+     * Giảm giá chi tiêu lớn cho hoá đơn ghi danh CHƯA lưu: giữ giá gốc rồi hạ {@code amount} xuống số phải thu. Chặn
+     * hoá đơn combo và hoá đơn đã có ưu đãi, vì mỗi hoá đơn chỉ được một ưu đãi.
+     */
+    public void grantLoyaltyDiscount(BigDecimal discountPercent) {
+        if (id != null || comboId != null || originalAmount != null) {
+            throw new IllegalStateException("Loyalty discount only applies to a new enrollment invoice");
+        }
+        this.originalAmount = this.amount;
+        this.loyaltyDiscountPercent = BillingRules.percent(discountPercent);
+        this.amount = BillingRules.discountedTotal(this.originalAmount, this.loyaltyDiscountPercent);
+    }
+
+    /** Giá niêm yết mà hoá đơn này đã phủ: đem trừ vào học phí khoá để biết còn phải lập bao nhiêu nữa. */
+    public BigDecimal getListAmount() {
+        return originalAmount == null ? amount : originalAmount;
     }
 
     /** Cộng tiền và chuyển trạng thái trong cùng một lệnh - không thể cộng mà quên đổi status. */

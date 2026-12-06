@@ -16,6 +16,7 @@ import com.eduerp.modules.billing.EnrollmentAlreadyInvoicedException;
 import com.eduerp.modules.billing.internal.model.Combo;
 import com.eduerp.modules.billing.internal.model.Invoice;
 import com.eduerp.modules.billing.internal.pricing.EnrollmentDiscounts;
+import com.eduerp.modules.billing.internal.pricing.LoyaltyDiscounts;
 import com.eduerp.modules.billing.internal.repository.ComboRepository;
 import com.eduerp.modules.billing.internal.repository.InvoiceRepository;
 import com.eduerp.modules.billing.internal.repository.PaymentRepository;
@@ -46,11 +47,12 @@ class TuitionInvoiceIssuerTest {
     private final PaymentRepository payments = mock(PaymentRepository.class);
     private final ComboRepository combos = mock(ComboRepository.class);
     private final EnrollmentDiscounts discounts = mock(EnrollmentDiscounts.class);
+    private final LoyaltyDiscounts loyalty = mock(LoyaltyDiscounts.class);
     private final CoursesManagement courses = mock(CoursesManagement.class);
     private final EnrollmentManagement enrollments = mock(EnrollmentManagement.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final TuitionInvoiceIssuer issuer = new TuitionInvoiceIssuer(invoices, payments, combos, discounts, courses,
-            enrollments, events);
+    private final TuitionInvoiceIssuer issuer = new TuitionInvoiceIssuer(invoices, payments, combos, discounts, loyalty,
+            courses, enrollments, events);
 
     private final UUID actor = UUID.randomUUID();
     private final UUID actorBranch = UUID.randomUUID();
@@ -116,6 +118,42 @@ class TuitionInvoiceIssuerTest {
         var issued = issuer.issueFor(enrollment, actor, actorBranch).orElseThrow();
 
         assertThat(issued.getAmount()).isEqualByComparingTo("5100000");
+    }
+
+    @Test
+    void appliesTheHighSpendDiscountToTheListPrice() {
+        stubLive();
+        when(loyalty.percentFor(studentId)).thenReturn(Optional.of(new BigDecimal("5")));
+
+        var issued = issuer.issueFor(enrollment, actor, actorBranch).orElseThrow();
+
+        assertThat(issued.getAmount()).isEqualByComparingTo("5700000");
+        assertThat(issued.getOriginalAmount()).isEqualByComparingTo(TUITION);
+        assertThat(issued.getLoyaltyDiscountPercent()).isEqualByComparingTo("5");
+    }
+
+    /** Mỗi hoá đơn một ưu đãi: giá nhóm thắng, không giảm thêm theo chi tiêu. */
+    @Test
+    void doesNotStackTheHighSpendDiscountOnAGroupPrice() {
+        stubLive();
+        when(discounts.groupTuitionOf(enrollmentId)).thenReturn(Optional.of(new BigDecimal("5100000")));
+        when(loyalty.percentFor(studentId)).thenReturn(Optional.of(new BigDecimal("10")));
+
+        var issued = issuer.issueFor(enrollment, actor, actorBranch).orElseThrow();
+
+        assertThat(issued.getAmount()).isEqualByComparingTo("5100000");
+        assertThat(issued.getOriginalAmount()).isNull();
+        verify(loyalty, never()).percentFor(any());
+    }
+
+    /** Hoá đơn đã giảm 5% vẫn phủ trọn học phí: không được lập thêm một hoá đơn cho phần 5% đã giảm. */
+    @Test
+    void aDiscountedInvoiceCoversTheFullTuition() {
+        var discounted = new Invoice(enrollmentId, studentId, courseId, branchId, 1, TUITION, DUE, actor);
+        discounted.grantLoyaltyDiscount(new BigDecimal("5"));
+        stubLive(discounted);
+
+        assertThat(issuer.issueFor(enrollment, actor, actorBranch)).isEmpty();
     }
 
     /** Dữ liệu chia đợt cũ giữ nguyên: lập phần còn lại, số đợt là số nhỏ nhất còn trống. */

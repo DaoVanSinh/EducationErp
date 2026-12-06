@@ -8,6 +8,7 @@ import com.eduerp.modules.billing.internal.model.Combo;
 import com.eduerp.modules.billing.internal.model.ComboEnrollment;
 import com.eduerp.modules.billing.internal.model.Invoice;
 import com.eduerp.modules.billing.internal.pricing.EnrollmentDiscounts;
+import com.eduerp.modules.billing.internal.pricing.LoyaltyDiscounts;
 import com.eduerp.modules.billing.internal.repository.ComboRepository;
 import com.eduerp.modules.billing.internal.repository.InvoiceRepository;
 import com.eduerp.modules.billing.internal.repository.PaymentRepository;
@@ -39,17 +40,19 @@ public class TuitionInvoiceIssuer {
     private final PaymentRepository payments;
     private final ComboRepository combos;
     private final EnrollmentDiscounts discounts;
+    private final LoyaltyDiscounts loyalty;
     private final CoursesManagement courses;
     private final EnrollmentManagement enrollments;
     private final ApplicationEventPublisher events;
 
     TuitionInvoiceIssuer(InvoiceRepository invoices, PaymentRepository payments, ComboRepository combos,
-            EnrollmentDiscounts discounts, CoursesManagement courses, EnrollmentManagement enrollments,
-            ApplicationEventPublisher events) {
+            EnrollmentDiscounts discounts, LoyaltyDiscounts loyalty, CoursesManagement courses,
+            EnrollmentManagement enrollments, ApplicationEventPublisher events) {
         this.invoices = invoices;
         this.payments = payments;
         this.combos = combos;
         this.discounts = discounts;
+        this.loyalty = loyalty;
         this.courses = courses;
         this.enrollments = enrollments;
         this.events = events;
@@ -65,11 +68,21 @@ public class TuitionInvoiceIssuer {
             return Optional.empty();
         }
         var live = liveOf(enrollment.enrollmentId());
-        return tuitionOf(enrollment).map(tuition -> tuition.subtract(totalOf(live)))
-                .filter(amount -> amount.signum() > 0)
-                .map(amount -> published(new Invoice(enrollment.enrollmentId(), enrollment.studentProfileId(),
-                        enrollment.courseId(), enrollment.branchId(), nextInstallment(live), amount,
-                        dueDateOf(enrollment.classId()), actorAccountId), actorAccountId, actorBranchId));
+        var groupTuition = discounts.groupTuitionOf(enrollment.enrollmentId());
+        var amount = groupTuition.or(() -> listTuitionOf(enrollment))
+                .map(tuition -> tuition.subtract(listTotalOf(live)))
+                .filter(remaining -> remaining.signum() > 0);
+        if (amount.isEmpty()) {
+            return Optional.empty();
+        }
+        var invoice = new Invoice(enrollment.enrollmentId(), enrollment.studentProfileId(), enrollment.courseId(),
+                enrollment.branchId(), nextInstallment(live), amount.get(), dueDateOf(enrollment.classId()),
+                actorAccountId);
+        // Mỗi hoá đơn một ưu đãi: giá nhóm đã là ưu đãi, nên chỉ giá niêm yết mới xét chi tiêu lớn.
+        if (groupTuition.isEmpty()) {
+            loyalty.percentFor(enrollment.studentProfileId()).ifPresent(invoice::grantLoyaltyDiscount);
+        }
+        return Optional.of(published(invoice, actorAccountId, actorBranchId));
     }
 
     /** Rỗng khi combo đã có hoá đơn sống đủ số tiền sau giảm giá. */
@@ -203,13 +216,17 @@ public class TuitionInvoiceIssuer {
         return BillingRules.tuitionDueDate(courses.getClassInfo(classId).orElseThrow().startDate());
     }
 
-    private Optional<BigDecimal> tuitionOf(EnrollmentManagement.EnrollmentSummaryResponse enrollment) {
-        return discounts.groupTuitionOf(enrollment.enrollmentId()).or(() -> courses
-                .getCourseTuition(enrollment.courseId()).map(CoursesManagement.CourseTuitionResponse::tuitionFee));
+    private Optional<BigDecimal> listTuitionOf(EnrollmentManagement.EnrollmentSummaryResponse enrollment) {
+        return courses.getCourseTuition(enrollment.courseId()).map(CoursesManagement.CourseTuitionResponse::tuitionFee);
     }
 
     private static BigDecimal totalOf(List<Invoice> invoices) {
         return invoices.stream().map(Invoice::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Theo giá gốc, không theo số phải thu: hoá đơn đã giảm 5% vẫn phủ trọn học phí, không được lập thêm phần 5%. */
+    private static BigDecimal listTotalOf(List<Invoice> invoices) {
+        return invoices.stream().map(Invoice::getListAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Số nhỏ nhất còn trống: một đợt đã huỷ giải phóng đúng số của nó, đếm rồi cộng một có thể trùng đợt còn sống. */

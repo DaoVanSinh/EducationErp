@@ -95,6 +95,8 @@ export const API_ROUTE = {
     groupRegistrationCancel: (groupId: string) => `/api/billing/group-registrations/${groupId}/cancel`,
     comboDiscountTiers: "/api/billing/combo-discount-tiers",
     comboDiscountTier: (tierId: string) => `/api/billing/combo-discount-tiers/${tierId}`,
+    loyaltyDiscountTiers: "/api/billing/loyalty-discount-tiers",
+    loyaltyDiscountTier: (tierId: string) => `/api/billing/loyalty-discount-tiers/${tierId}`,
     /** Public ở backend - trang Return URL gọi được khi phụ huynh chưa đăng nhập. */
     paymentStatus: (gatewayTransactionId: string) =>
       `/api/billing/payments/${gatewayTransactionId}/status`,

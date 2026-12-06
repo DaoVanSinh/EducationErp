@@ -75,6 +75,7 @@ public class InvoiceResponseAssembler {
                 invoice.getStudentProfileId(), studentName, invoice.getCourseId(), courseNames, invoice.getBranchId(),
                 invoice.getInstallmentNumber(), invoice.getAmount(), invoice.getAmountPaid(), invoice.getStatus(),
                 invoice.getDueDate(), invoice.getIssuedAt(), invoice.isDueExtended(), invoice.getExtensionReason(),
-                student == null ? null : student.accountId());
+                student == null ? null : student.accountId(), invoice.getOriginalAmount(),
+                invoice.getLoyaltyDiscountPercent());
     }
 }

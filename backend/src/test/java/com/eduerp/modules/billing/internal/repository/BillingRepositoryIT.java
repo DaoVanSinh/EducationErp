@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.eduerp.modules.billing.BillingConstants;
 import com.eduerp.modules.billing.internal.model.Combo;
 import com.eduerp.modules.billing.internal.model.Invoice;
+import com.eduerp.modules.billing.internal.model.LoyaltyDiscountTier;
 import com.eduerp.modules.billing.internal.model.Payment;
 import com.eduerp.modules.courses.internal.model.Class;
 import com.eduerp.modules.courses.internal.model.Course;
@@ -21,6 +22,7 @@ import com.eduerp.modules.organization.internal.repository.BranchRepository;
 import com.eduerp.modules.students.internal.model.StudentProfile;
 import com.eduerp.modules.students.internal.repository.StudentProfileRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -70,6 +72,9 @@ class BillingRepositoryIT {
 
     @Autowired
     ComboRepository combos;
+
+    @Autowired
+    LoyaltyDiscountTierRepository loyaltyTiers;
 
     private UUID enrollmentId;
     private UUID studentProfileId;
@@ -315,5 +320,66 @@ class BillingRepositoryIT {
 
         assertThatThrownBy(() -> invoices.saveAndFlush(newComboInvoice(comboId, 2, "5000000")))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void pay(Invoice invoice, String amount, BillingConstants.PaymentStatus status, Instant paidAt) {
+        var payment = new Payment(invoice, new BigDecimal(amount), BillingConstants.PaymentMethod.VNPAY,
+                "TX-" + shortId(), status);
+        ReflectionTestUtils.setField(payment, "paidAt", paidAt);
+        payments.saveAndFlush(payment);
+    }
+
+    /** Chỉ SUCCESS và chỉ từ mốc trở đi: FAILED/REJECTED và tiền đóng trước mốc 12 tháng không được tính. */
+    @Test
+    void sumsOnlySuccessfulPaymentsSinceTheWindowStart() {
+        var invoice = invoices.saveAndFlush(newInvoice(1, "40000000"));
+        var since = Instant.parse("2025-12-06T00:00:00Z");
+        pay(invoice, "10000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(60));
+        pay(invoice, "6000000", BillingConstants.PaymentStatus.SUCCESS, since);
+        pay(invoice, "9000000", BillingConstants.PaymentStatus.SUCCESS, since.minusSeconds(60));
+        pay(invoice, "7000000", BillingConstants.PaymentStatus.FAILED, since.plusSeconds(60));
+        pay(invoice, "8000000", BillingConstants.PaymentStatus.REJECTED, since.plusSeconds(60));
+
+        assertThat(payments.sumPaidByStudentSince(studentProfileId, BillingConstants.PaymentStatus.SUCCESS, since))
+                .isEqualByComparingTo("16000000");
+    }
+
+    @Test
+    void sumIsZeroForAStudentWhoNeverPaid() {
+        assertThat(payments.sumPaidByStudentSince(studentProfileId, BillingConstants.PaymentStatus.SUCCESS,
+                Instant.parse("2025-12-06T00:00:00Z"))).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    /** Bậc 15tr và 30tr: chi đúng 15tr lấy 15tr, 29.999.999 vẫn 15tr, 30tr lấy 30tr; bậc đã tắt bị bỏ qua. */
+    @Test
+    void picksTheHighestActiveTierReached() {
+        loyaltyTiers.deleteAll();
+        loyaltyTiers.saveAndFlush(new LoyaltyDiscountTier(new BigDecimal("15000000"), new BigDecimal("5")));
+        loyaltyTiers.saveAndFlush(new LoyaltyDiscountTier(new BigDecimal("30000000"), new BigDecimal("10")));
+        var off = new LoyaltyDiscountTier(new BigDecimal("20000000"), new BigDecimal("7"));
+        off.update(new BigDecimal("7"), false);
+        loyaltyTiers.saveAndFlush(off);
+
+        assertThat(tierFor("14999999")).isEmpty();
+        assertThat(tierFor("15000000")).hasValueSatisfying(percent -> assertThat(percent).isEqualByComparingTo("5"));
+        assertThat(tierFor("29999999")).hasValueSatisfying(percent -> assertThat(percent).isEqualByComparingTo("5"));
+        assertThat(tierFor("30000000")).hasValueSatisfying(percent -> assertThat(percent).isEqualByComparingTo("10"));
+    }
+
+    private java.util.Optional<BigDecimal> tierFor(String spent) {
+        return loyaltyTiers.findFirstByActiveTrueAndMinSpentAmountLessThanEqualOrderByMinSpentAmountDesc(
+                new BigDecimal(spent)).map(LoyaltyDiscountTier::getDiscountPercent);
+    }
+
+    @Test
+    void persistsTheLoyaltySnapshotOnTheInvoice() {
+        var invoice = newInvoice(1, "6000000");
+        invoice.grantLoyaltyDiscount(new BigDecimal("5"));
+        var saved = invoices.saveAndFlush(invoice);
+
+        var found = invoices.findById(saved.getId()).orElseThrow();
+        assertThat(found.getAmount()).isEqualByComparingTo("5700000");
+        assertThat(found.getOriginalAmount()).isEqualByComparingTo("6000000");
+        assertThat(found.getLoyaltyDiscountPercent()).isEqualByComparingTo("5");
     }
 }

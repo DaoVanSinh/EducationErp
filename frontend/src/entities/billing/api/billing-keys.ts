@@ -12,6 +12,7 @@ export const billingKeys = {
   groupList: (page: number, size: number, courseId?: string, branchId?: string) =>
     [...billingKeys.groupLists(), { page, size, courseId, branchId }] as const,
   discountTiers: () => [...billingKeys.all, "combo", "discount-tier", "list"] as const,
+  loyaltyTiers: () => [...billingKeys.all, "loyalty", "discount-tier", "list"] as const,
   paymentStatus: (gatewayTransactionId: string) =>
     [...billingKeys.all, "payment", "status", gatewayTransactionId] as const,
   vnpayReturn: (signedQuery: string) => [...billingKeys.all, "payment", "vnpay-return", signedQuery] as const,

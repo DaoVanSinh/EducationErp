@@ -250,6 +250,17 @@ export const ACCESS_RULE = {
     action: ACTION.update,
     scope: PERMISSION_SCOPE.organization,
   },
+  /** Ưu đãi chi tiêu lớn - cấu hình marketing toàn hệ thống, chỉ admin gốc (AccessRules.*_LOYALTY_DISCOUNT_TIER). */
+  createLoyaltyDiscountTier: {
+    resource: RESOURCE.invoice,
+    action: ACTION.create,
+    scope: PERMISSION_SCOPE.organization,
+  },
+  updateLoyaltyDiscountTier: {
+    resource: RESOURCE.invoice,
+    action: ACTION.update,
+    scope: PERMISSION_SCOPE.organization,
+  },
   readInvoice: { resource: RESOURCE.invoice, action: ACTION.read, scope: PERMISSION_SCOPE.branch },
   createInvoice: {
     resource: RESOURCE.invoice,
