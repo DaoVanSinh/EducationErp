@@ -246,6 +246,22 @@ export const loyaltyDiscountTierSchema = z.object({
 
 export type LoyaltyDiscountTier = z.infer<typeof loyaltyDiscountTierSchema>;
 
+/**
+ * Khớp StudentLoyaltySpendingResponse ở backend: một học viên đã chi bao nhiêu trong 12 tháng. null nghĩa là "không có":
+ * chưa được giảm, hoặc đã ở bậc cao nhất nên không còn bậc kế tiếp.
+ */
+export const studentLoyaltySpendingSchema = z.object({
+  studentProfileId: z.string().uuid(),
+  studentName: z.string().nullable(),
+  spentAmount: z.number(),
+  currentDiscountPercent: z.number().nullable(),
+  nextTierMinSpentAmount: z.number().nullable(),
+  nextTierDiscountPercent: z.number().nullable(),
+  amountToNextTier: z.number().nullable(),
+});
+
+export type StudentLoyaltySpending = z.infer<typeof studentLoyaltySpendingSchema>;
+
 /** Khớp BillingConstants.Limits.MIN_MEMBERS_PER_GROUP - dưới mốc này backend trả BILLING_GROUP_MINIMUM_SIZE. */
 export const MIN_GROUP_MEMBERS = 2;
 

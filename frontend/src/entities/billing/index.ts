@@ -10,6 +10,7 @@ export { useInvoiceDetail } from "@/entities/billing/api/use-invoice-detail";
 export { useInvoiceDetails } from "@/entities/billing/api/use-invoice-details";
 export { useInvoices } from "@/entities/billing/api/use-invoices";
 export { useLoyaltyDiscountTiers } from "@/entities/billing/api/use-loyalty-discount-tiers";
+export { useStudentLoyaltySpending } from "@/entities/billing/api/use-student-loyalty-spending";
 export { LoyaltyDiscountNote } from "@/entities/billing/ui/loyalty-discount-note";
 export { usePaymentStatus } from "@/entities/billing/api/use-payment-status";
 export {
@@ -37,6 +38,7 @@ export {
   paymentSchema,
   paymentStatusLabel,
   payUrlSchema,
+  studentLoyaltySpendingSchema,
   type Combo,
   type ComboDetail,
   type ComboDiscountTier,
@@ -61,6 +63,7 @@ export {
   type PaymentMethod,
   type PaymentStatus,
   type RecordManualPaymentPayload,
+  type StudentLoyaltySpending,
   type UpdateComboDiscountTierPayload,
   type UpdateLoyaltyDiscountTierPayload,
 } from "@/entities/billing/model/billing-schema";

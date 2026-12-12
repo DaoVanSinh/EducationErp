@@ -6,11 +6,17 @@ import {
 } from "@/entities/billing";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** Đổi bậc không làm đổi hoá đơn đã lập (% được chép vào hoá đơn), nên chỉ dọn cache danh sách bậc. */
+/**
+ * Đổi bậc không làm đổi hoá đơn đã lập (% được chép vào hoá đơn), nên chỉ dọn cache danh sách bậc và bảng chi tiêu của
+ * học viên (cột "đang được giảm" và "còn thiếu" tính theo bậc).
+ */
 function useLoyaltyTiersInvalidation(): () => Promise<void> {
   const queryClient = useQueryClient();
   return async () => {
-    await queryClient.invalidateQueries({ queryKey: billingKeys.loyaltyTiers() });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: billingKeys.loyaltyTiers() }),
+      queryClient.invalidateQueries({ queryKey: billingKeys.loyaltySpendingLists() }),
+    ]);
   };
 }
 

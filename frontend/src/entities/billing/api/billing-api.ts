@@ -8,6 +8,7 @@ import {
   loyaltyDiscountTierSchema,
   paymentSchema,
   payUrlSchema,
+  studentLoyaltySpendingSchema,
   type CreateComboDiscountTierPayload,
   type CreateComboInvoicePayload,
   type CreateComboPayload,
@@ -29,6 +30,7 @@ const invoicePageSchema = pageResponseSchema(invoiceSummarySchema);
 const comboPageSchema = pageResponseSchema(comboSchema);
 const comboDiscountTierListSchema = z.array(comboDiscountTierSchema);
 const loyaltyDiscountTierListSchema = z.array(loyaltyDiscountTierSchema);
+const studentLoyaltySpendingPageSchema = pageResponseSchema(studentLoyaltySpendingSchema);
 const groupRegistrationPageSchema = pageResponseSchema(groupRegistrationSchema);
 
 export const billingApi = {
@@ -144,6 +146,13 @@ export const billingApi = {
   async listLoyaltyDiscountTiers() {
     return loyaltyDiscountTierListSchema.parse(
       await apiClient.get<unknown>(API_ROUTE.billing.loyaltyDiscountTiers),
+    );
+  },
+
+  /** Học viên đã chi bao nhiêu trong 12 tháng, chi nhiều nhất trước - backend tự chốt thứ tự. */
+  async listStudentLoyaltySpending(page: number, size: number, branchId?: string) {
+    return studentLoyaltySpendingPageSchema.parse(
+      await apiClient.get<unknown>(API_ROUTE.billing.loyaltyStudentSpending, { page, size, branchId }),
     );
   },
 

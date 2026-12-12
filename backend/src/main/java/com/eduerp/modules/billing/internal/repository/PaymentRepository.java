@@ -8,6 +8,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -41,4 +43,37 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
             """)
     BigDecimal sumPaidByStudentSince(@Param("studentProfileId") UUID studentProfileId,
             @Param("status") BillingConstants.PaymentStatus status, @Param("since") Instant since);
+
+    /** Một dòng của bảng "học viên đã chi bao nhiêu": cùng cách cộng với {@link #sumPaidByStudentSince}. */
+    interface StudentSpendingTotal {
+        UUID getStudentProfileId();
+
+        BigDecimal getSpentAmount();
+    }
+
+    /**
+     * Tổng tiền đã đóng của từng học viên từ {@code since}, chi nhiều nhất lên đầu. Ai chưa đóng đồng nào thì không có
+     * dòng. Tổng luôn cộng mọi chi nhánh; {@code branchId} chỉ chọn học viên nào hiện ra (có hoá đơn ở chi nhánh đó),
+     * {@code null} là toàn tổ chức. Sắp thêm theo id để hai học viên chi bằng nhau không nhảy trang.
+     */
+    @Query(value = """
+            SELECT i.studentProfileId AS studentProfileId, SUM(p.amount) AS spentAmount
+            FROM Payment p JOIN p.invoice i
+            WHERE p.status = :status
+              AND p.paidAt >= :since
+              AND (:branchId IS NULL OR EXISTS (
+                    SELECT 1 FROM Invoice b WHERE b.studentProfileId = i.studentProfileId AND b.branchId = :branchId))
+            GROUP BY i.studentProfileId
+            ORDER BY SUM(p.amount) DESC, i.studentProfileId
+            """,
+            countQuery = """
+            SELECT COUNT(DISTINCT i.studentProfileId)
+            FROM Payment p JOIN p.invoice i
+            WHERE p.status = :status
+              AND p.paidAt >= :since
+              AND (:branchId IS NULL OR EXISTS (
+                    SELECT 1 FROM Invoice b WHERE b.studentProfileId = i.studentProfileId AND b.branchId = :branchId))
+            """)
+    Page<StudentSpendingTotal> sumPaidPerStudentSince(@Param("status") BillingConstants.PaymentStatus status,
+            @Param("since") Instant since, @Param("branchId") UUID branchId, Pageable pageable);
 }

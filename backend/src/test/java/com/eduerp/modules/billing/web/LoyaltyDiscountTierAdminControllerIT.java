@@ -40,6 +40,7 @@ class LoyaltyDiscountTierAdminControllerIT {
 
     private static final String PASSWORD = "Password123!";
     private static final String TIERS = "/api/billing/loyalty-discount-tiers";
+    private static final String SPENDING = TIERS + "/student-spending";
 
     @Container
     @ServiceConnection
@@ -180,5 +181,22 @@ class LoyaltyDiscountTierAdminControllerIT {
     @Test
     void requiresAuthentication() throws Exception {
         assertThat(mockMvc.perform(get(TIERS)).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(mockMvc.perform(get(SPENDING)).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    /** Bảng chi tiêu trả một trang (kể cả khi chưa ai đóng tiền), và giáo viên không xem được. */
+    @Test
+    void listsStudentSpendingAsAPageForAdminsOnly() throws Exception {
+        var admin = signIn("loyalty-spending-admin@eduerp.local", AccessConstants.RoleCodes.ADMIN);
+        var teacher = signIn("loyalty-spending-teacher@eduerp.local", AccessConstants.RoleCodes.TEACHER);
+
+        var result = mockMvc.perform(get(SPENDING).cookie(admin).param("sort", "spentAmount,asc")).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        var body = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(body.get("items").isArray()).isTrue();
+        assertThat(body.get("page").asInt()).isZero();
+        assertThat(mockMvc.perform(get(SPENDING).cookie(teacher)).andReturn().getResponse().getStatus())
+                .isEqualTo(403);
     }
 }

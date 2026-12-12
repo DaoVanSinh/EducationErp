@@ -81,6 +81,7 @@ class BillingRepositoryIT {
     private UUID courseId;
     private UUID branchId;
     private UUID actorId;
+    private UUID classId;
 
     private static String shortId() {
         return UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -96,7 +97,7 @@ class BillingRepositoryIT {
         courseId = course.getId();
         var teacherId = accounts.save(new Account("bil-gv-" + shortId() + "@eduerp.local", "hash", "GV", null))
                 .getId();
-        var classId = classes.save(ClassFixtures.inProgress(course, "BIL-K-" + shortId(), branchId, teacherId, 20)).getId();
+        classId = classes.save(ClassFixtures.inProgress(course, "BIL-K-" + shortId(), branchId, teacherId, 20)).getId();
         var studentAccountId = accounts
                 .save(new Account("bil-hv-" + shortId() + "@eduerp.local", "hash", "HV", null)).getId();
         studentProfileId = profiles.save(new StudentProfile(studentAccountId, null, null, null)).getId();
@@ -342,6 +343,54 @@ class BillingRepositoryIT {
 
         assertThat(payments.sumPaidByStudentSince(studentProfileId, BillingConstants.PaymentStatus.SUCCESS, since))
                 .isEqualByComparingTo("16000000");
+    }
+
+    /** Học viên thứ hai cùng lớp, có một hoá đơn riêng - cho bảng chi tiêu nhiều học viên. */
+    private Invoice invoiceForAnotherStudent(String amount) {
+        var accountId = accounts.save(new Account("bil-hv2-" + shortId() + "@eduerp.local", "hash", "HV2", null))
+                .getId();
+        var otherProfileId = profiles.save(new StudentProfile(accountId, null, null, null)).getId();
+        var otherEnrollmentId = enrollments
+                .save(new Enrollment(otherProfileId, classId, courseId, branchId, actorId)).getId();
+        return invoices.saveAndFlush(new Invoice(otherEnrollmentId, otherProfileId, courseId, branchId, 1,
+                new BigDecimal(amount), LocalDate.of(2026, 11, 30), actorId));
+    }
+
+    /** Mỗi học viên một dòng, chi nhiều nhất trước; tiền cũ hơn mốc, FAILED và học viên chưa đóng không có dòng. */
+    @Test
+    void sumsSpendingPerStudentBiggestFirst() {
+        var since = Instant.parse("2025-12-06T00:00:00Z");
+        var mine = invoices.saveAndFlush(newInvoice(1, "40000000"));
+        pay(mine, "10000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(60));
+        pay(mine, "5000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(120));
+        pay(mine, "9000000", BillingConstants.PaymentStatus.SUCCESS, since.minusSeconds(60));
+        var other = invoiceForAnotherStudent("40000000");
+        pay(other, "20000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(60));
+        pay(other, "7000000", BillingConstants.PaymentStatus.FAILED, since.plusSeconds(60));
+        invoiceForAnotherStudent("12000000");
+
+        var page = payments.sumPaidPerStudentSince(BillingConstants.PaymentStatus.SUCCESS, since, branchId,
+                PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting(PaymentRepository.StudentSpendingTotal::getStudentProfileId)
+                .containsExactly(other.getStudentProfileId(), studentProfileId);
+        assertThat(page.getContent().get(0).getSpentAmount()).isEqualByComparingTo("20000000");
+        assertThat(page.getContent().get(1).getSpentAmount()).isEqualByComparingTo("15000000");
+    }
+
+    /** Lọc chi nhánh chỉ chọn học viên hiện ra; không truyền chi nhánh là toàn tổ chức. */
+    @Test
+    void spendingListOnlyShowsStudentsOfTheRequestedBranch() {
+        var since = Instant.parse("2025-12-06T00:00:00Z");
+        pay(invoices.saveAndFlush(newInvoice(1, "40000000")), "10000000", BillingConstants.PaymentStatus.SUCCESS,
+                since.plusSeconds(60));
+
+        assertThat(payments.sumPaidPerStudentSince(BillingConstants.PaymentStatus.SUCCESS, since, UUID.randomUUID(),
+                PageRequest.of(0, 10)).getTotalElements()).isZero();
+        assertThat(payments.sumPaidPerStudentSince(BillingConstants.PaymentStatus.SUCCESS, since, null,
+                PageRequest.of(0, 10)).getContent())
+                .extracting(PaymentRepository.StudentSpendingTotal::getStudentProfileId).contains(studentProfileId);
     }
 
     @Test

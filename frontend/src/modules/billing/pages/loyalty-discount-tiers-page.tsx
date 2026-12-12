@@ -3,6 +3,7 @@ import { Can, RequirePermission } from "@/entities/permission";
 import { useLoyaltyDiscountTiersPageController } from "@/modules/billing/hooks/use-loyalty-discount-tiers-page-controller";
 import { LoyaltyDiscountTierDialog } from "@/modules/billing/ui/loyalty-discount-tier-dialog";
 import { LoyaltyDiscountTiersTable } from "@/modules/billing/ui/loyalty-discount-tiers-table";
+import { StudentLoyaltySpendingSection } from "@/modules/billing/ui/student-loyalty-spending-section";
 import { ACCESS_RULE } from "@/shared/constants/permissions";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorNotice } from "@/shared/ui/error-notice";
@@ -37,6 +38,8 @@ export function LoyaltyDiscountTiersPage() {
           {controller.tiers.isPending ? <Skeleton className="h-16" /> : null}
           {controller.tiers.data ? <TiersListSection controller={controller} /> : null}
         </GlassPanel>
+
+        <StudentLoyaltySpendingSection />
 
         <LoyaltyDiscountTierDialog open={controller.createDialogOpen} onClose={controller.closeCreateDialog} />
       </div>

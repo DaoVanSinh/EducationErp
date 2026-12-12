@@ -12,6 +12,9 @@ public interface LoyaltyDiscountTierRepository extends JpaRepository<LoyaltyDisc
     /** Màn hình cấu hình: mốc tăng dần, gồm cả bậc đã tắt để admin bật lại được. */
     List<LoyaltyDiscountTier> findAllByOrderByMinSpentAmountAsc();
 
+    /** Bảng chi tiêu của học viên: chỉ bậc đang bật mới quyết định % giảm, mốc tăng dần. */
+    List<LoyaltyDiscountTier> findAllByActiveTrueOrderByMinSpentAmountAsc();
+
     /**
      * Bậc áp dụng = mốc lớn nhất còn {@code active} mà không vượt số tiền đã chi. Ví dụ bậc 15tr và 30tr, chi 29,9tr
      * thì lấy bậc 15tr. Để DB chọn như {@code ComboDiscountTierRepository}: quy tắc chọn nằm đúng một chỗ.

@@ -7,6 +7,7 @@ import com.eduerp.modules.billing.internal.repository.PaymentRepository;
 import com.eduerp.modules.billing.internal.rules.BillingRules;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +38,12 @@ public class LoyaltyDiscounts {
 
     public BigDecimal spentInWindow(UUID studentProfileId) {
         return payments.sumPaidByStudentSince(studentProfileId, BillingConstants.PaymentStatus.SUCCESS,
-                BillingRules.loyaltyWindowStart(clock.instant()));
+                windowStart());
+    }
+
+    /** Mốc đầu cửa sổ 12 tháng tính từ bây giờ - bảng chi tiêu của học viên dùng chung mốc với lúc lập hoá đơn. */
+    public Instant windowStart() {
+        return BillingRules.loyaltyWindowStart(clock.instant());
     }
 
     public Optional<BigDecimal> percentFor(UUID studentProfileId) {
