@@ -6,7 +6,9 @@ import {
 import { AdminCenterInfoForm } from "@/modules/landing/ui/admin-center-info-form";
 import { AdminConsultationsTable } from "@/modules/landing/ui/admin-consultations-table";
 import { AdminLandingContentEditor } from "@/modules/landing/ui/admin-landing-content-editor";
+import { formatBadgeCount } from "@/modules/landing/model/consultation-badge";
 import { APP_ROUTE } from "@/shared/constants/app-routes";
+import { cx } from "@/shared/lib/class-names";
 import { ExternalLink, FileText, MessageSquare, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -24,6 +26,7 @@ export function CenterConfigPage() {
     activeTab,
     currentConfig,
     consultations,
+    newConsultationCount,
     isLoadingConfig,
     isLoadingConsultations,
     isSaving,
@@ -82,9 +85,15 @@ export function CenterConfigPage() {
               {tab.id === ADMIN_CONFIG_TAB.content && <FileText className="h-4 w-4" />}
               {tab.id === ADMIN_CONFIG_TAB.consultations && <MessageSquare className="h-4 w-4" />}
               <span>{tab.label}</span>
-              {tab.id === ADMIN_CONFIG_TAB.consultations && (
-                <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">
-                  {consultations.length}
+              {tab.id === ADMIN_CONFIG_TAB.consultations && newConsultationCount > 0 && (
+                <span
+                  aria-label={`${newConsultationCount} đăng ký tư vấn mới`}
+                  className={cx(
+                    "rounded-full px-2 py-0.5 text-xs font-bold",
+                    isActive ? "bg-white text-red-600" : "bg-red-500 text-white",
+                  )}
+                >
+                  {formatBadgeCount(newConsultationCount)}
                 </span>
               )}
             </button>

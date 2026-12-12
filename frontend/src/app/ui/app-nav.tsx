@@ -1,5 +1,7 @@
+import { useNavBadges, type NavBadge } from "@/app/hooks/use-nav-badges";
 import { NAV_SECTIONS, type NavItem } from "@/app/layouts/nav-items";
 import { usePermissions } from "@/entities/permission";
+import { formatBadgeCount } from "@/modules/landing/model/consultation-badge";
 import { APP_ROUTE } from "@/shared/constants/app-routes";
 import { cx } from "@/shared/lib/class-names";
 import { MOTION_SPRING } from "@/shared/lib/motion";
@@ -56,8 +58,30 @@ export interface AppNavProps {
   readonly collapsed?: boolean;
 }
 
+interface NavCountBadgeProps {
+  readonly badge: NavBadge | undefined;
+  readonly collapsed: boolean;
+}
+
+function NavCountBadge({ badge, collapsed }: NavCountBadgeProps) {
+  if (badge === undefined) return null;
+  return (
+    <span
+      aria-label={badge.label}
+      title={badge.label}
+      className={cx(
+        "flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white shadow-xs shadow-red-500/30",
+        collapsed ? "absolute -right-0.5 -top-0.5 ring-2 ring-white" : "relative shrink-0",
+      )}
+    >
+      {formatBadgeCount(badge.count)}
+    </span>
+  );
+}
+
 export function AppNav({ onNavigate, collapsed = false }: AppNavProps) {
   const permissions = usePermissions();
+  const badges = useNavBadges();
 
   const isVisible = (item: NavItem) =>
     item.requirement === undefined || permissions.allows(item.requirement);
@@ -79,7 +103,7 @@ export function AppNav({ onNavigate, collapsed = false }: AppNavProps) {
             {visibleItems.map((item) => (
               <NavLink
                 key={item.path}
-                to={item.path}
+                to={badges[item.path]?.to ?? item.path}
                 end
                 onClick={onNavigate}
                 title={collapsed ? item.label : undefined}
@@ -125,6 +149,8 @@ export function AppNav({ onNavigate, collapsed = false }: AppNavProps) {
                         {item.label}
                       </span>
                     ) : null}
+
+                    <NavCountBadge badge={badges[item.path]} collapsed={collapsed} />
                   </span>
                 )}
               </NavLink>

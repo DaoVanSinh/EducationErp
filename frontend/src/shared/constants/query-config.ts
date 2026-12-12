@@ -10,6 +10,11 @@ export const QUERY_STALE_TIME_MS = {
   dashboard: 60_000,
 } as const;
 
+/** Nhịp tự tải lại cho số liệu cần báo ngay trên sidebar (đăng ký tư vấn mới). */
+export const QUERY_POLL_INTERVAL_MS = {
+  newConsultations: 60_000,
+} as const;
+
 export const DEFAULT_PAGE_SIZE = 20;
 
 /** Số lần thử lại một truy vấn khi lỗi. Lỗi 4xx thì thử lại chỉ làm chậm phản hồi cho người dùng. */
