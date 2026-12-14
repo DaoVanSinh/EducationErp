@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     allowed_redirect_prefixes: ConfigTypes.LowerCsv = list(
         OAuthConstants.DEFAULT_REDIRECT_PREFIXES
     )
+    allowed_cimd_hosts: ConfigTypes.LowerCsv = list(
+        OAuthConstants.Cimd.DEFAULT_TRUSTED_HOSTS
+    )
     auto_ensure_schema: bool = True
 
     @model_validator(mode="after")

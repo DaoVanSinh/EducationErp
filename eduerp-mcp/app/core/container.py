@@ -18,6 +18,7 @@ from app.platform.catalog.public import McpCatalogService
 from app.platform.identity.public import IdentityService
 from app.platform.oauth.constants import OAuthConstants
 from app.platform.oauth.public import (
+    CimdClientResolver,
     HubTokenVerifier,
     OAuthHttpEndpoints,
     OAuthStore,
@@ -87,6 +88,7 @@ def build_container(
         store=oauth_store,
         sessions=sessions,
         audit=audit,
+        cimd=CimdClientResolver(trusted_hosts=tuple(cfg.allowed_cimd_hosts)),
     )
     personal_http = PersonalMcpHttpEndpoints(
         public_url=cfg.public_url,

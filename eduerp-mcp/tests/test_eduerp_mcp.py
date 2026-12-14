@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import time
 import uuid
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ from uuid import UUID
 import httpx
 import jwt
 import pytest
+from fastmcp.server.auth.cimd import CIMDFetchError
 from starlette.requests import Request
 
 from app.infrastructure.sealer import Sealer
@@ -20,11 +22,17 @@ from app.integrations.eduerp.public import EduErpBackendClient, EduErpHttpConsta
 from app.modules.eduerp.public import CallerContext, EduErpMcpToolService, EduErpModuleConstants
 from app.platform.identity.constants import IdentityConstants
 from app.platform.oauth.consent_view import OAuthConsentRenderer
+from app.platform.oauth.http import AuthorizeParams
 from app.platform.oauth.public import (
+    CimdClient,
+    CimdClientResolver,
+    CimdMetadata,
+    CimdRules,
     ConnectorRecord,
     HubTokenVerifier,
     OAuthConstants,
     OAuthCrypto,
+    OAuthHttpEndpoints,
     OAuthRedirectRules,
 )
 from app.platform.permissions.constants import PermissionConstants
@@ -32,6 +40,8 @@ from app.platform.permissions.public import PermissionRules, PermissionService
 from app.platform.sessions.constants import SessionConstants
 from app.platform.sessions.public import ErpSessionService
 from app.runtime.contracts import AccountIdentityDto, EffectivePermissionDto
+from app.shared.actors import Actor
+from app.shared.constants import ActorKind
 from app.shared.exceptions import AuthenticationError, Forbidden, PermissionDeniedError
 from scripts.check_backend_boundaries import check_boundaries
 
@@ -482,3 +492,243 @@ def test_registry_mirrors_backend_access_rules() -> None:
         assert spec.resource in known_resources, spec.endpoint_id
         placeholders = tuple(re.findall(r"\{(\w+)\}", spec.path_template))
         assert placeholders == spec.path_params, spec.endpoint_id
+
+
+# =============================================================================
+# OAuth Client ID Metadata Document (CIMD)
+# =============================================================================
+
+CLAUDE_CIMD_URL = "https://claude.ai/oauth/mcp-oauth-client-metadata"
+CLAUDE_REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+
+
+class FakeCimdFetcher:
+    def __init__(self, documents: dict[str, dict[str, Any]], fail: bool = False) -> None:
+        self.documents = documents
+        self.fail = fail
+        self.calls: list[str] = []
+
+    async def fetch(self, client_id_url: str) -> CimdMetadata:
+        self.calls.append(client_id_url)
+        if self.fail or client_id_url not in self.documents:
+            raise CIMDFetchError("unreachable")
+        return CimdMetadata.model_validate(self.documents[client_id_url])
+
+
+def _claude_document(**overrides: Any) -> dict[str, Any]:
+    doc: dict[str, Any] = {
+        "client_id": CLAUDE_CIMD_URL,
+        "client_name": "Claude",
+        "redirect_uris": [CLAUDE_REDIRECT],
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+    }
+    doc.update(overrides)
+    return doc
+
+
+def _cimd_endpoints(
+    fetcher: FakeCimdFetcher, store: FakeOAuthStore | None = None
+) -> OAuthHttpEndpoints:
+    return OAuthHttpEndpoints(
+        public_url="https://mcp.example.com",
+        allowed_redirect_hosts=OAuthConstants.DEFAULT_REDIRECT_HOSTS,
+        allowed_redirect_prefixes=OAuthConstants.DEFAULT_REDIRECT_PREFIXES,
+        sealer=Sealer(TEST_SEALER_SECRET),
+        store=store or FakeOAuthStore(uuid.uuid4(), "mcp_legacy", "sec_legacy"),  # type: ignore[arg-type]
+        sessions=None,  # type: ignore[arg-type]
+        audit=FakeAuditWriter(),  # type: ignore[arg-type]
+        cimd=CimdClientResolver(
+            trusted_hosts=OAuthConstants.Cimd.DEFAULT_TRUSTED_HOSTS, fetcher=fetcher
+        ),
+    )
+
+
+def _authorize_params(client_id: str, redirect_uri: str = CLAUDE_REDIRECT) -> AuthorizeParams:
+    return AuthorizeParams(
+        client_id=client_id,
+        redirect_uri=redirect_uri,
+        response_type="code",
+        state="st",
+        code_challenge="challenge",
+        code_challenge_method=OAuthConstants.CODE_CHALLENGE_METHOD_S256,
+        scope=OAuthConstants.DEFAULT_SCOPE,
+        resource="",
+    )
+
+
+def test_cimd_client_id_url_rules() -> None:
+    trusted = OAuthConstants.Cimd.DEFAULT_TRUSTED_HOSTS
+    errors = OAuthConstants.Cimd.Errors
+    assert CimdRules.is_cimd_client_id(CLAUDE_CIMD_URL)
+    assert not CimdRules.is_cimd_client_id("mcp_abc123")
+    assert CimdRules.client_id_url_error(CLAUDE_CIMD_URL, trusted) is None
+    assert CimdRules.client_id_url_error("https://chatgpt.com/oauth/client.json", trusted) is None
+    assert CimdRules.client_id_url_error("https://evil.example.com/c.json", trusted) == errors.NOT_TRUSTED
+    assert CimdRules.client_id_url_error("https://claude.ai/", trusted) == errors.BAD_URL
+    assert CimdRules.client_id_url_error("https://claude.ai/a/../b", trusted) == errors.BAD_URL
+    assert CimdRules.client_id_url_error("https://claude.ai/a#x", trusted) == errors.BAD_URL
+    assert CimdRules.client_id_url_error("https://u:p@claude.ai/a", trusted) == errors.BAD_URL
+    long_url = "https://claude.ai/" + "a" * 100
+    assert CimdRules.client_id_url_error(long_url, trusted) == errors.BAD_URL
+
+
+def test_cimd_redirect_uri_exact_match_with_loopback_port_exception() -> None:
+    assert CimdRules.redirect_uri_matches(CLAUDE_REDIRECT, [CLAUDE_REDIRECT])
+    assert not CimdRules.redirect_uri_matches(CLAUDE_REDIRECT + "/x", [CLAUDE_REDIRECT])
+    assert not CimdRules.redirect_uri_matches(
+        "https://claude.ai/api/mcp/auth_callback?x=1", [CLAUDE_REDIRECT]
+    )
+    loopback = ["http://localhost/callback", "http://127.0.0.1/callback"]
+    assert CimdRules.redirect_uri_matches("http://localhost:53682/callback", loopback)
+    assert CimdRules.redirect_uri_matches("http://127.0.0.1:9000/callback", loopback)
+    assert not CimdRules.redirect_uri_matches("http://localhost:53682/other", loopback)
+    assert not CimdRules.redirect_uri_matches("https://localhost:53682/callback", loopback)
+
+
+async def test_cimd_resolver_accepts_valid_document_and_rejects_bad_ones() -> None:
+    errors = OAuthConstants.Cimd.Errors
+    trusted = OAuthConstants.Cimd.DEFAULT_TRUSTED_HOSTS
+
+    ok = CimdClientResolver(
+        trusted_hosts=trusted,
+        fetcher=FakeCimdFetcher({CLAUDE_CIMD_URL: _claude_document()}),
+    )
+    client = await ok.resolve(CLAUDE_CIMD_URL, CLAUDE_REDIRECT)
+    assert isinstance(client, CimdClient)
+    assert client.display_name == "Claude (claude.ai)"
+
+    assert await ok.resolve(CLAUDE_CIMD_URL, "https://claude.ai/other") == errors.REDIRECT_MISMATCH
+
+    mismatch = CimdClientResolver(
+        trusted_hosts=trusted,
+        fetcher=FakeCimdFetcher(
+            {CLAUDE_CIMD_URL: _claude_document(client_id=CLAUDE_CIMD_URL + "/")}
+        ),
+    )
+    assert await mismatch.resolve(CLAUDE_CIMD_URL, CLAUDE_REDIRECT) == errors.CLIENT_ID_MISMATCH
+
+    no_code_grant = CimdClientResolver(
+        trusted_hosts=trusted,
+        fetcher=FakeCimdFetcher(
+            {CLAUDE_CIMD_URL: _claude_document(grant_types=["client_credentials"])}
+        ),
+    )
+    assert await no_code_grant.resolve(CLAUDE_CIMD_URL, CLAUDE_REDIRECT) == errors.GRANT_NOT_ALLOWED
+
+    down = FakeCimdFetcher({}, fail=True)
+    unreachable = CimdClientResolver(trusted_hosts=trusted, fetcher=down)
+    assert await unreachable.resolve(CLAUDE_CIMD_URL, CLAUDE_REDIRECT) == errors.FETCH_FAILED
+
+    # Host ngoài danh sách tin cậy bị chặn trước khi gọi mạng.
+    assert await unreachable.resolve("https://evil.example.com/c.json", CLAUDE_REDIRECT) == (
+        errors.NOT_TRUSTED
+    )
+    assert down.calls == [CLAUDE_CIMD_URL]
+
+
+CHATGPT_CIMD_URL = "https://chatgpt.com/oauth/client.json"
+CHATGPT_REDIRECT = "https://chatgpt.com/connector_platform_oauth_redirect"
+
+
+def _chatgpt_document(**overrides: Any) -> dict[str, Any]:
+    """Bản sao thẻ CIMD thật của ChatGPT (2026-12): ưu tiên private_key_jwt nhưng làm được none."""
+    doc: dict[str, Any] = {
+        "client_id": CHATGPT_CIMD_URL,
+        "client_name": "ChatGPT",
+        "redirect_uris": [CHATGPT_REDIRECT],
+        "token_endpoint_auth_method": "private_key_jwt",
+        "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"],
+        "token_endpoint_auth_signing_alg": "RS256",
+        "jwks_uri": "https://chatgpt.com/oauth/jwks.json",
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+    }
+    doc.update(overrides)
+    return doc
+
+
+async def test_cimd_auth_method_intersection_with_none() -> None:
+    errors = OAuthConstants.Cimd.Errors
+    trusted = OAuthConstants.Cimd.DEFAULT_TRUSTED_HOSTS
+
+    # ChatGPT: số ít là private_key_jwt nhưng danh sách số nhiều có none -> giao = {none}.
+    chatgpt = CimdMetadata.model_validate(_chatgpt_document())
+    assert CimdRules.client_auth_methods(chatgpt) == ("none", "private_key_jwt")
+    assert CimdRules.accepts_public_client(chatgpt)
+    resolver = CimdClientResolver(
+        trusted_hosts=trusted,
+        fetcher=FakeCimdFetcher({CHATGPT_CIMD_URL: _chatgpt_document()}),
+    )
+    client = await resolver.resolve(CHATGPT_CIMD_URL, CHATGPT_REDIRECT)
+    assert isinstance(client, CimdClient)
+    assert client.display_name == "ChatGPT (chatgpt.com)"
+
+    # Không khai gì: mặc định của draft là none.
+    claude = CimdMetadata.model_validate(
+        {"client_id": CLAUDE_CIMD_URL, "redirect_uris": [CLAUDE_REDIRECT]}
+    )
+    assert CimdRules.client_auth_methods(claude) == ("none",)
+
+    # Client chỉ làm được private_key_jwt: giao rỗng -> từ chối, không hạ cấp xuống none.
+    jwt_only = _chatgpt_document()
+    del jwt_only["token_endpoint_auth_methods_supported"]
+    strict = CimdClientResolver(
+        trusted_hosts=trusted, fetcher=FakeCimdFetcher({CHATGPT_CIMD_URL: jwt_only})
+    )
+    assert await strict.resolve(CHATGPT_CIMD_URL, CHATGPT_REDIRECT) == (
+        errors.AUTH_METHOD_NOT_SUPPORTED
+    )
+
+
+def test_cimd_cache_seconds_follow_cache_control() -> None:
+    cimd = OAuthConstants.Cimd
+    assert CimdRules.cache_seconds({"Cache-Control": "public, max-age=300"}) == 300
+    assert CimdRules.cache_seconds({"cache-control": "max-age=999999"}) == cimd.MAX_CACHE_SECONDS
+    assert CimdRules.cache_seconds({"Cache-Control": "no-store"}) == 0
+    assert CimdRules.cache_seconds({"Cache-Control": "max-age=abc"}) == 0
+    assert CimdRules.cache_seconds({}) == cimd.DEFAULT_CACHE_SECONDS
+
+
+async def test_authorize_validation_routes_cimd_and_legacy_client_ids() -> None:
+    account_id = uuid.uuid4()
+    store = FakeOAuthStore(account_id, "mcp_owned", "sec_owned")
+    endpoints = _cimd_endpoints(
+        FakeCimdFetcher({CLAUDE_CIMD_URL: _claude_document()}), store
+    )
+    owner = Actor(kind=ActorKind.ERP, name="owner", principal_id=account_id)
+    stranger = Actor(kind=ActorKind.ERP, name="stranger", principal_id=uuid.uuid4())
+
+    # CIMD: bất kỳ tài khoản nào cũng kết nối được, không cần Client ID riêng.
+    cimd_check = await endpoints._validate_authorize_request(
+        stranger, _authorize_params(CLAUDE_CIMD_URL)
+    )
+    assert cimd_check.error is None
+    assert cimd_check.client_label == "Claude (claude.ai)"
+
+    # Client ID cũ vẫn chạy cho đúng chủ tài khoản.
+    legacy_ok = await endpoints._validate_authorize_request(owner, _authorize_params("mcp_owned"))
+    assert legacy_ok.error is None
+    legacy_other = await endpoints._validate_authorize_request(
+        stranger, _authorize_params("mcp_owned")
+    )
+    assert legacy_other.error is not None
+
+
+async def test_cimd_metadata_and_token_client_authentication() -> None:
+    endpoints = _cimd_endpoints(FakeCimdFetcher({}))
+    response = await endpoints.authorization_server_metadata(None)  # type: ignore[arg-type]
+    metadata = json.loads(bytes(response.body))
+    assert metadata["client_id_metadata_document_supported"] is True
+    assert "none" in metadata["token_endpoint_auth_methods_supported"]
+    assert metadata["authorization_response_iss_parameter_supported"] is True
+
+    assert endpoints._client_authentication_ok(CLAUDE_CIMD_URL, {})
+    assert not endpoints._client_authentication_ok(CLAUDE_CIMD_URL, {"client_secret": "x"})
+    assert not endpoints._client_authentication_ok(
+        CLAUDE_CIMD_URL, {"client_assertion": "eyJ..."}
+    )
+    assert endpoints._client_authentication_ok("mcp_legacy", {"client_secret": "sec_legacy"})
+    assert not endpoints._client_authentication_ok("mcp_legacy", {"client_secret": "wrong"})
+    assert not endpoints._client_authentication_ok("mcp_unknown", {})
