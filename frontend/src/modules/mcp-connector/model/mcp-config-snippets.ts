@@ -6,20 +6,7 @@ import {
   type McpIdeTab,
 } from "@/modules/mcp-connector/constants/mcp-connector-constants";
 
-const MASKED_SECRET_PLACEHOLDER = "<CLIENT_SECRET_CỦA_BẠN>";
-
-export function resolveSecretPreview(
-  connector: McpConnector,
-  revealedSecret: string | null,
-): string {
-  if (revealedSecret) {
-    return revealedSecret;
-  }
-  if (connector.hasSecret) {
-    return `sec_••••••••••••••••••••••••••••${connector.secretLast4}`;
-  }
-  return "Chưa khởi tạo — bấm «Tạo / Đổi Client Secret» để sinh khóa";
-}
+const MASKED_TOKEN_PLACEHOLDER = "<BEARER_TOKEN_CỦA_BẠN>";
 
 export function resolveBearerTokenDisplay(
   connector: McpConnector,
@@ -29,20 +16,17 @@ export function resolveBearerTokenDisplay(
     return revealedBearerToken;
   }
   if (connector.hasSecret) {
-    return `${connector.clientId}.sec_••••••••••••••••••••${connector.secretLast4}`;
+    return `••••••••••••••••••••••••${connector.secretLast4}`;
   }
-  return `${connector.clientId}.${MASKED_SECRET_PLACEHOLDER}`;
+  return "Chưa có — bấm «Tạo khóa cho IDE» để sinh khóa";
 }
 
 export function buildIdeConfigSnippet(
   tab: McpIdeTab,
   mcpUrl: string,
-  clientId: string,
-  revealedSecret: string | null,
+  revealedBearerToken: string | null,
 ): string {
-  const tokenPart = revealedSecret
-    ? `${clientId}.${revealedSecret}`
-    : `${clientId}.${MASKED_SECRET_PLACEHOLDER}`;
+  const tokenPart = revealedBearerToken ?? MASKED_TOKEN_PLACEHOLDER;
 
   if (tab === MCP_IDE_TAB.CLAUDE_CODE) {
     return [

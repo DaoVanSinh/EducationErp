@@ -1,11 +1,13 @@
 package com.eduerp.modules.billing.internal.repository;
 
+import com.eduerp.modules.courses.internal.model.ClassFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.eduerp.modules.billing.BillingConstants;
 import com.eduerp.modules.billing.internal.model.Combo;
 import com.eduerp.modules.billing.internal.model.Invoice;
+import com.eduerp.modules.billing.internal.model.LoyaltyDiscountTier;
 import com.eduerp.modules.billing.internal.model.Payment;
 import com.eduerp.modules.courses.internal.model.Class;
 import com.eduerp.modules.courses.internal.model.Course;
@@ -20,6 +22,7 @@ import com.eduerp.modules.organization.internal.repository.BranchRepository;
 import com.eduerp.modules.students.internal.model.StudentProfile;
 import com.eduerp.modules.students.internal.repository.StudentProfileRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -70,11 +73,15 @@ class BillingRepositoryIT {
     @Autowired
     ComboRepository combos;
 
+    @Autowired
+    LoyaltyDiscountTierRepository loyaltyTiers;
+
     private UUID enrollmentId;
     private UUID studentProfileId;
     private UUID courseId;
     private UUID branchId;
     private UUID actorId;
+    private UUID classId;
 
     private static String shortId() {
         return UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -90,7 +97,7 @@ class BillingRepositoryIT {
         courseId = course.getId();
         var teacherId = accounts.save(new Account("bil-gv-" + shortId() + "@eduerp.local", "hash", "GV", null))
                 .getId();
-        var classId = classes.save(new Class(course, "BIL-K-" + shortId(), branchId, teacherId, 20)).getId();
+        classId = classes.save(ClassFixtures.inProgress(course, "BIL-K-" + shortId(), branchId, teacherId, 20)).getId();
         var studentAccountId = accounts
                 .save(new Account("bil-hv-" + shortId() + "@eduerp.local", "hash", "HV", null)).getId();
         studentProfileId = profiles.save(new StudentProfile(studentAccountId, null, null, null)).getId();
@@ -133,8 +140,6 @@ class BillingRepositoryIT {
         cancelled.cancel();
         invoices.saveAndFlush(cancelled);
 
-        assertThat(invoices.countByEnrollmentIdAndStatusNot(enrollmentId,
-                BillingConstants.InvoiceStatus.CANCELLED)).isEqualTo(1);
         var live = invoices.findAllByEnrollmentIdAndStatusNot(enrollmentId,
                 BillingConstants.InvoiceStatus.CANCELLED);
         assertThat(live).singleElement()
@@ -163,14 +168,14 @@ class BillingRepositoryIT {
         invoices.saveAndFlush(cancelled);
         var pageable = PageRequest.of(0, 20);
 
-        assertThat(invoices.search(null, null, null, pageable).getTotalElements()).isEqualTo(2);
-        assertThat(invoices.search(studentProfileId, null, null, pageable).getTotalElements()).isEqualTo(2);
-        assertThat(invoices.search(null, enrollmentId, null, pageable).getTotalElements()).isEqualTo(2);
-        assertThat(invoices.search(null, null, BillingConstants.InvoiceStatus.UNPAID, pageable).getContent())
+        assertThat(invoices.search(null, null, null, null, pageable).getTotalElements()).isEqualTo(2);
+        assertThat(invoices.search(studentProfileId, null, null, null, pageable).getTotalElements()).isEqualTo(2);
+        assertThat(invoices.search(null, enrollmentId, null, null, pageable).getTotalElements()).isEqualTo(2);
+        assertThat(invoices.search(null, null, BillingConstants.InvoiceStatus.UNPAID, null, pageable).getContent())
                 .extracting(Invoice::getId).containsExactly(unpaid.getId());
         assertThat(invoices.search(studentProfileId, enrollmentId, BillingConstants.InvoiceStatus.CANCELLED,
-                pageable).getTotalElements()).isEqualTo(1);
-        assertThat(invoices.search(UUID.randomUUID(), null, null, pageable).getTotalElements()).isZero();
+                null, pageable).getTotalElements()).isEqualTo(1);
+        assertThat(invoices.search(UUID.randomUUID(), null, null, null, pageable).getTotalElements()).isZero();
     }
 
     @Test
@@ -301,14 +306,10 @@ class BillingRepositoryIT {
         cancelled.cancel();
         invoices.saveAndFlush(cancelled);
 
-        assertThat(invoices.countByComboIdAndStatusNot(comboId, BillingConstants.InvoiceStatus.CANCELLED))
-                .isEqualTo(1);
         assertThat(invoices.findAllByComboIdAndStatusNot(comboId, BillingConstants.InvoiceStatus.CANCELLED))
                 .singleElement().satisfies(invoice -> assertThat(invoice.getAmount())
                         .isEqualByComparingTo(new BigDecimal("10000000")));
-        // countByComboId/findAllByComboId đếm MỌI trạng thái - CancelCombo (Review Focus #6) và màn
-        // chi tiết combo đều cần thấy cả hoá đơn đã huỷ.
-        assertThat(invoices.countByComboId(comboId)).isEqualTo(2);
+        // findAllByComboId lấy MỌI trạng thái: màn chi tiết combo cần thấy cả hoá đơn đã huỷ.
         assertThat(invoices.findAllByComboId(comboId)).hasSize(2);
     }
 
@@ -320,5 +321,114 @@ class BillingRepositoryIT {
 
         assertThatThrownBy(() -> invoices.saveAndFlush(newComboInvoice(comboId, 2, "5000000")))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void pay(Invoice invoice, String amount, BillingConstants.PaymentStatus status, Instant paidAt) {
+        var payment = new Payment(invoice, new BigDecimal(amount), BillingConstants.PaymentMethod.VNPAY,
+                "TX-" + shortId(), status);
+        ReflectionTestUtils.setField(payment, "paidAt", paidAt);
+        payments.saveAndFlush(payment);
+    }
+
+    /** Chỉ SUCCESS và chỉ từ mốc trở đi: FAILED/REJECTED và tiền đóng trước mốc 12 tháng không được tính. */
+    @Test
+    void sumsOnlySuccessfulPaymentsSinceTheWindowStart() {
+        var invoice = invoices.saveAndFlush(newInvoice(1, "40000000"));
+        var since = Instant.parse("2025-12-06T00:00:00Z");
+        pay(invoice, "10000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(60));
+        pay(invoice, "6000000", BillingConstants.PaymentStatus.SUCCESS, since);
+        pay(invoice, "9000000", BillingConstants.PaymentStatus.SUCCESS, since.minusSeconds(60));
+        pay(invoice, "7000000", BillingConstants.PaymentStatus.FAILED, since.plusSeconds(60));
+        pay(invoice, "8000000", BillingConstants.PaymentStatus.REJECTED, since.plusSeconds(60));
+
+        assertThat(payments.sumPaidByStudentSince(studentProfileId, BillingConstants.PaymentStatus.SUCCESS, since))
+                .isEqualByComparingTo("16000000");
+    }
+
+    /** Học viên thứ hai cùng lớp, có một hoá đơn riêng - cho bảng chi tiêu nhiều học viên. */
+    private Invoice invoiceForAnotherStudent(String amount) {
+        var accountId = accounts.save(new Account("bil-hv2-" + shortId() + "@eduerp.local", "hash", "HV2", null))
+                .getId();
+        var otherProfileId = profiles.save(new StudentProfile(accountId, null, null, null)).getId();
+        var otherEnrollmentId = enrollments
+                .save(new Enrollment(otherProfileId, classId, courseId, branchId, actorId)).getId();
+        return invoices.saveAndFlush(new Invoice(otherEnrollmentId, otherProfileId, courseId, branchId, 1,
+                new BigDecimal(amount), LocalDate.of(2026, 11, 30), actorId));
+    }
+
+    /** Mỗi học viên một dòng, chi nhiều nhất trước; tiền cũ hơn mốc, FAILED và học viên chưa đóng không có dòng. */
+    @Test
+    void sumsSpendingPerStudentBiggestFirst() {
+        var since = Instant.parse("2025-12-06T00:00:00Z");
+        var mine = invoices.saveAndFlush(newInvoice(1, "40000000"));
+        pay(mine, "10000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(60));
+        pay(mine, "5000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(120));
+        pay(mine, "9000000", BillingConstants.PaymentStatus.SUCCESS, since.minusSeconds(60));
+        var other = invoiceForAnotherStudent("40000000");
+        pay(other, "20000000", BillingConstants.PaymentStatus.SUCCESS, since.plusSeconds(60));
+        pay(other, "7000000", BillingConstants.PaymentStatus.FAILED, since.plusSeconds(60));
+        invoiceForAnotherStudent("12000000");
+
+        var page = payments.sumPaidPerStudentSince(BillingConstants.PaymentStatus.SUCCESS, since, branchId,
+                PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting(PaymentRepository.StudentSpendingTotal::getStudentProfileId)
+                .containsExactly(other.getStudentProfileId(), studentProfileId);
+        assertThat(page.getContent().get(0).getSpentAmount()).isEqualByComparingTo("20000000");
+        assertThat(page.getContent().get(1).getSpentAmount()).isEqualByComparingTo("15000000");
+    }
+
+    /** Lọc chi nhánh chỉ chọn học viên hiện ra; không truyền chi nhánh là toàn tổ chức. */
+    @Test
+    void spendingListOnlyShowsStudentsOfTheRequestedBranch() {
+        var since = Instant.parse("2025-12-06T00:00:00Z");
+        pay(invoices.saveAndFlush(newInvoice(1, "40000000")), "10000000", BillingConstants.PaymentStatus.SUCCESS,
+                since.plusSeconds(60));
+
+        assertThat(payments.sumPaidPerStudentSince(BillingConstants.PaymentStatus.SUCCESS, since, UUID.randomUUID(),
+                PageRequest.of(0, 10)).getTotalElements()).isZero();
+        assertThat(payments.sumPaidPerStudentSince(BillingConstants.PaymentStatus.SUCCESS, since, null,
+                PageRequest.of(0, 10)).getContent())
+                .extracting(PaymentRepository.StudentSpendingTotal::getStudentProfileId).contains(studentProfileId);
+    }
+
+    @Test
+    void sumIsZeroForAStudentWhoNeverPaid() {
+        assertThat(payments.sumPaidByStudentSince(studentProfileId, BillingConstants.PaymentStatus.SUCCESS,
+                Instant.parse("2025-12-06T00:00:00Z"))).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    /** Bậc 15tr và 30tr: chi đúng 15tr lấy 15tr, 29.999.999 vẫn 15tr, 30tr lấy 30tr; bậc đã tắt bị bỏ qua. */
+    @Test
+    void picksTheHighestActiveTierReached() {
+        loyaltyTiers.deleteAll();
+        loyaltyTiers.saveAndFlush(new LoyaltyDiscountTier(new BigDecimal("15000000"), new BigDecimal("5")));
+        loyaltyTiers.saveAndFlush(new LoyaltyDiscountTier(new BigDecimal("30000000"), new BigDecimal("10")));
+        var off = new LoyaltyDiscountTier(new BigDecimal("20000000"), new BigDecimal("7"));
+        off.update(new BigDecimal("7"), false);
+        loyaltyTiers.saveAndFlush(off);
+
+        assertThat(tierFor("14999999")).isEmpty();
+        assertThat(tierFor("15000000")).hasValueSatisfying(percent -> assertThat(percent).isEqualByComparingTo("5"));
+        assertThat(tierFor("29999999")).hasValueSatisfying(percent -> assertThat(percent).isEqualByComparingTo("5"));
+        assertThat(tierFor("30000000")).hasValueSatisfying(percent -> assertThat(percent).isEqualByComparingTo("10"));
+    }
+
+    private java.util.Optional<BigDecimal> tierFor(String spent) {
+        return loyaltyTiers.findFirstByActiveTrueAndMinSpentAmountLessThanEqualOrderByMinSpentAmountDesc(
+                new BigDecimal(spent)).map(LoyaltyDiscountTier::getDiscountPercent);
+    }
+
+    @Test
+    void persistsTheLoyaltySnapshotOnTheInvoice() {
+        var invoice = newInvoice(1, "6000000");
+        invoice.grantLoyaltyDiscount(new BigDecimal("5"));
+        var saved = invoices.saveAndFlush(invoice);
+
+        var found = invoices.findById(saved.getId()).orElseThrow();
+        assertThat(found.getAmount()).isEqualByComparingTo("5700000");
+        assertThat(found.getOriginalAmount()).isEqualByComparingTo("6000000");
+        assertThat(found.getLoyaltyDiscountPercent()).isEqualByComparingTo("5");
     }
 }

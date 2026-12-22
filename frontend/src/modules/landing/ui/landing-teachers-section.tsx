@@ -1,5 +1,7 @@
 import { LANDING_SECTION_ID, type LandingTeacher } from "@/modules/landing/model/landing-schema";
+import { useShowMore } from "@/modules/landing/hooks/use-show-more";
 import { LandingSectionHeader } from "@/modules/landing/ui/landing-section-header";
+import { LandingShowMoreButton } from "@/modules/landing/ui/landing-show-more-button";
 import { formatter } from "@/shared/lib/format";
 import { m } from "framer-motion";
 import { Award, BookOpen, GraduationCap } from "lucide-react";
@@ -9,6 +11,8 @@ interface LandingTeachersSectionProps {
 }
 
 export function LandingTeachersSection({ teachers }: LandingTeachersSectionProps) {
+  const showMore = useShowMore(teachers, LANDING_SECTION_ID.teachers);
+
   return (
     <section id={LANDING_SECTION_ID.teachers} className="bg-[#fffaf5] py-20 lg:py-24">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
@@ -28,7 +32,7 @@ export function LandingTeachersSection({ teachers }: LandingTeachersSectionProps
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {teachers.map((teacher, idx) => (
+            {showMore.visibleItems.map((teacher, idx) => (
               <m.article
                 key={teacher.id}
                 initial={{ opacity: 0, y: 16 }}
@@ -81,6 +85,14 @@ export function LandingTeachersSection({ teachers }: LandingTeachersSectionProps
             ))}
           </div>
         )}
+
+        <LandingShowMoreButton
+          hiddenCount={showMore.hiddenCount}
+          canCollapse={showMore.canCollapse}
+          noun="giảng viên"
+          onShowMore={showMore.showMore}
+          onCollapse={showMore.collapse}
+        />
       </div>
     </section>
   );

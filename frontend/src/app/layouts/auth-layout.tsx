@@ -1,8 +1,10 @@
+import { FullScreenLoader } from "@/app/ui/full-screen-loader";
 import { APP_ROUTE } from "@/shared/constants/app-routes";
 import { MOTION_SPRING, RISE_IN } from "@/shared/lib/motion";
 import { BrandLogoIcon } from "@/shared/ui/brand-logo";
 import { m } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
+import { Suspense } from "react";
 import { Link, Outlet } from "react-router-dom";
 
 /**
@@ -10,6 +12,11 @@ import { Link, Outlet } from "react-router-dom";
  * - Nền phải: Ảnh chân dung người Việt cầm MacBook trong không gian học viện/văn phòng hiện đại.
  * - Nền trái: Mảng chéo (diagonal wedge) màu Cam Pastel nổi bật.
  * - Khung thẻ trắng phẳng sắc nét đặt lệch trái đè lên đường cắt chéo, có bóng đổ khối lệch góc trái dưới.
+ *
+ * Suspense phải nằm BÊN TRONG khung này, không được để trang lười (LoginPage...) treo lên tới Suspense
+ * gốc của AppRouter. Nếu không: khung đã hiện (đang chờ kiểm tra phiên) bị React ẩn đi lúc chờ tải
+ * chunk rồi hiện lại, và framer-motion không chạy lại animation - khung kẹt ở opacity 0, người dùng
+ * thấy trang trắng sau khi đăng xuất hoặc khi mở thẳng /login.
  */
 export function AuthLayout() {
   return (
@@ -56,7 +63,9 @@ export function AuthLayout() {
           transition={MOTION_SPRING}
           className="w-full max-w-[430px] bg-white px-8 py-10 shadow-[-16px_16px_0px_rgba(234,88,12,0.22),0_25px_60px_-12px_rgba(15,23,42,0.22)] sm:px-11 sm:py-12 lg:ml-6"
         >
-          <Outlet />
+          <Suspense fallback={<FullScreenLoader />}>
+            <Outlet />
+          </Suspense>
         </m.div>
       </div>
 

@@ -1,5 +1,6 @@
 package com.eduerp.modules.enrollment.usecase;
 
+import com.eduerp.modules.access.TestAccess;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -7,12 +8,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.eduerp.modules.courses.CoursesManagement;
 import com.eduerp.modules.enrollment.EnrollmentConstants;
 import com.eduerp.modules.enrollment.EnrollmentEvents;
 import com.eduerp.modules.enrollment.EnrollmentNotActiveException;
 import com.eduerp.modules.enrollment.EnrollmentNotFoundException;
+import com.eduerp.modules.enrollment.internal.EnrollmentResponseAssembler;
 import com.eduerp.modules.enrollment.internal.model.Enrollment;
 import com.eduerp.modules.enrollment.internal.repository.EnrollmentRepository;
+import com.eduerp.modules.students.StudentsManagement;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,9 +26,10 @@ class EnrollmentTransitionsTest {
 
     private final EnrollmentRepository enrollments = mock(EnrollmentRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final WithdrawEnrollment withdraw = new WithdrawEnrollment(enrollments, events);
-    private final CompleteEnrollment complete = new CompleteEnrollment(enrollments, events);
-    private final GetEnrollment get = new GetEnrollment(enrollments);
+    private final WithdrawEnrollment withdraw = new WithdrawEnrollment(enrollments, events, TestAccess.organizationWide());
+    private final CompleteEnrollment complete = new CompleteEnrollment(enrollments, events, TestAccess.organizationWide());
+    private final GetEnrollment get = new GetEnrollment(enrollments, TestAccess.organizationWide(),
+            new EnrollmentResponseAssembler(mock(StudentsManagement.class), mock(CoursesManagement.class)));
 
     private final UUID actorAccountId = UUID.randomUUID();
     private final UUID actorBranchId = UUID.randomUUID();
@@ -92,7 +97,7 @@ class EnrollmentTransitionsTest {
         var enrollment = activeEnrollment();
         when(enrollments.findById(enrollment.getId())).thenReturn(Optional.of(enrollment));
 
-        var response = get.execute(enrollment.getId());
+        var response = get.execute(actorAccountId, enrollment.getId());
 
         assertThat(response.id()).isEqualTo(enrollment.getId());
         assertThat(response.status()).isEqualTo(EnrollmentConstants.EnrollmentStatus.ACTIVE);
@@ -103,6 +108,6 @@ class EnrollmentTransitionsTest {
         var enrollmentId = UUID.randomUUID();
         when(enrollments.findById(enrollmentId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> get.execute(enrollmentId)).isInstanceOf(EnrollmentNotFoundException.class);
+        assertThatThrownBy(() -> get.execute(actorAccountId, enrollmentId)).isInstanceOf(EnrollmentNotFoundException.class);
     }
 }

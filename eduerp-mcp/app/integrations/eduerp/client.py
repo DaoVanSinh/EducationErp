@@ -92,8 +92,8 @@ class EduErpBackendClient:
                 method=method.upper(),
                 url=normalized_path,
                 params=clean_params,
-                json=json_body,
                 headers=headers,
+                json=json_body,
             ) as response:
                 status = response.status_code
                 try:

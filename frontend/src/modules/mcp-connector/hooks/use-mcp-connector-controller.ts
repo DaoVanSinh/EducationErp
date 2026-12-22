@@ -20,7 +20,6 @@ import {
 import {
   buildIdeConfigSnippet,
   resolveBearerTokenDisplay,
-  resolveSecretPreview,
 } from "@/modules/mcp-connector/model/mcp-config-snippets";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -31,9 +30,7 @@ export interface McpConnectorController {
   readonly connector: McpConnector | null;
   readonly mcps: readonly McpCatalogItem[];
   readonly connections: readonly McpConnectionItem[];
-  readonly revealedSecret: string | null;
   readonly revealedBearerToken: string | null;
-  readonly secretPreview: string;
   readonly bearerTokenPreview: string;
   readonly activeIdeTab: McpIdeTab;
   readonly ideSnippet: string;
@@ -55,7 +52,6 @@ export function useMcpConnectorController(): McpConnectorController {
   const rotateSecretMutation = useRotateMcpSecretMutation();
   const revokeConnectionMutation = useRevokeMcpConnectionMutation();
 
-  const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [revealedBearerToken, setRevealedBearerToken] = useState<string | null>(null);
   const [activeIdeTab, setActiveIdeTab] = useState<McpIdeTab>(MCP_IDE_TAB.ANTIGRAVITY_CURSOR);
   const [copiedField, setCopiedField] = useState<McpCopyField | null>(null);
@@ -88,14 +84,12 @@ export function useMcpConnectorController(): McpConnectorController {
   const onRotateSecret = useCallback(() => {
     rotateSecretMutation.mutate(undefined, {
       onSuccess: (result) => {
-        setRevealedSecret(result.clientSecret);
         setRevealedBearerToken(result.bearerToken);
       },
     });
   }, [rotateSecretMutation]);
 
   const onClearRevealedSecret = useCallback(() => {
-    setRevealedSecret(null);
     setRevealedBearerToken(null);
   }, []);
 
@@ -115,17 +109,11 @@ export function useMcpConnectorController(): McpConnectorController {
   const mcps = mcpsQuery.data?.items ?? [];
   const connections = connectionsQuery.data?.items ?? [];
 
-  const secretPreview = connector ? resolveSecretPreview(connector, revealedSecret) : "";
   const bearerTokenPreview = connector
     ? resolveBearerTokenDisplay(connector, revealedBearerToken)
     : "";
   const ideSnippet = connector
-    ? buildIdeConfigSnippet(
-        activeIdeTab,
-        connector.mcpBaseUrl,
-        connector.clientId,
-        revealedSecret,
-      )
+    ? buildIdeConfigSnippet(activeIdeTab, connector.mcpBaseUrl, revealedBearerToken)
     : "";
 
   return {
@@ -135,9 +123,7 @@ export function useMcpConnectorController(): McpConnectorController {
     connector,
     mcps,
     connections,
-    revealedSecret,
     revealedBearerToken,
-    secretPreview,
     bearerTokenPreview,
     activeIdeTab,
     ideSnippet,

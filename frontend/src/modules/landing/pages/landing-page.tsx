@@ -12,6 +12,7 @@ import { LandingFooter } from "@/modules/landing/ui/landing-footer";
 import { LandingHeader } from "@/modules/landing/ui/landing-header";
 import { LandingHeroSection } from "@/modules/landing/ui/landing-hero-section";
 import { LandingOverviewCards } from "@/modules/landing/ui/landing-overview-cards";
+import { LandingQuickRegisterModal } from "@/modules/landing/ui/landing-quick-register-modal";
 import { LandingRoadmapSection } from "@/modules/landing/ui/landing-roadmap-section";
 import { LandingStickySubnav } from "@/modules/landing/ui/landing-sticky-subnav";
 import { LandingTeachersSection } from "@/modules/landing/ui/landing-teachers-section";
@@ -28,7 +29,9 @@ export function LandingPage() {
     openFaqIndex,
     catalogFilter,
     calculator,
+    groupDiscountPercent,
     consultationForm,
+    quickRegister,
     onSelectTab,
     onScrollToSection,
     onToggleMobileMenu,
@@ -89,13 +92,9 @@ export function LandingPage() {
               onOpenCourseDetail={catalogFilter.onOpenCourseDetail}
             />
             <LandingCalculatorSection
-              courses={overview.courses}
+              calculator={calculator}
               comboTiers={overview.comboDiscountTiers}
-              selectedCourseIds={calculator.selectedCourseIds}
-              calculation={calculator.calculation}
-              onToggleCourse={calculator.onToggleCourse}
-              onSelectPresetCount={calculator.onSelectPresetCount}
-              onConsultCombo={() => onConsultClick()}
+              onConsult={() => onConsultClick(calculator.consultRequest)}
             />
           </>
         )}
@@ -147,6 +146,7 @@ export function LandingPage() {
       <LandingCourseModal
         course={catalogFilter.selectedCourse}
         courseClasses={catalogFilter.selectedCourseClasses}
+        groupDiscountPercent={groupDiscountPercent}
         onClose={catalogFilter.onCloseCourseDetail}
         onConsultCourse={(opts) => onConsultClick(opts)}
       />
@@ -156,6 +156,18 @@ export function LandingPage() {
         brandName={centerInfo.brandName}
         hotlineDisplay={centerInfo.hotlineDisplay}
         onClose={consultationForm.onCloseSuccessModal}
+      />
+
+      <LandingQuickRegisterModal
+        register={quickRegister}
+        branches={overview.branches}
+        hotlineDisplay={centerInfo.hotlineDisplay}
+      />
+      <LandingConsultationModal
+        isOpen={quickRegister.isSuccessOpen}
+        brandName={centerInfo.brandName}
+        hotlineDisplay={centerInfo.hotlineDisplay}
+        onClose={quickRegister.onCloseSuccess}
       />
     </div>
   );

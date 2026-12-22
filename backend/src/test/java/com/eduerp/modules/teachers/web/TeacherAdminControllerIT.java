@@ -1,28 +1,41 @@
 package com.eduerp.modules.teachers.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.eduerp.modules.access.AccessConstants;
 import com.eduerp.modules.access.AccessManagement;
 import com.eduerp.modules.identity.internal.model.Account;
 import com.eduerp.modules.identity.internal.repository.AccountRepository;
-import com.eduerp.modules.teachers.dto.CreateTeacherProfileRequest;
+import com.eduerp.modules.organization.internal.model.Branch;
+import com.eduerp.modules.organization.internal.repository.BranchRepository;
+import com.eduerp.modules.teachers.TeachersManagement;
+import com.eduerp.modules.teachers.dto.CreateTeacherRequest;
+import com.eduerp.modules.teachers.dto.TeacherPayTermsRequest;
 import com.eduerp.modules.teachers.dto.UpdateTeacherProfileRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.redis.testcontainers.RedisContainer;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -33,9 +46,14 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.test.context.TestPropertySource(properties = "management.health.mail.enabled=false")
 class TeacherAdminControllerIT {
 
     private static final String PASSWORD = "Password123!";
+    private static final String PROFILES = "/api/teachers/profiles";
+    private static final LocalDate START = LocalDate.of(2026, 1, 1);
+    private static final TeacherPayTermsRequest SALARY_TERMS = new TeacherPayTermsRequest(new BigDecimal("9870000"),
+            START, null, 0);
 
     @Container
     @ServiceConnection
@@ -58,7 +76,25 @@ class TeacherAdminControllerIT {
     AccessManagement access;
 
     @Autowired
+    TeachersManagement teachers;
+
+    @Autowired
+    BranchRepository branches;
+
+    @Autowired
     PasswordEncoder passwordEncoder;
+
+    @MockBean
+    JavaMailSender mailSender;
+
+    private UUID branchId;
+
+    @BeforeEach
+    void mockMailSenderAndSeedABranch() {
+        given(mailSender.createMimeMessage()).willReturn(new MimeMessage((Session) null));
+        branchId = branches.save(new Branch("TC-" + UUID.randomUUID().toString().substring(0, 8),
+                "Chi nhánh giáo viên", null)).getId();
+    }
 
     private Cookie signIn(String email, String roleCode) throws Exception {
         var account = new Account(email, passwordEncoder.encode(PASSWORD), email, null);
@@ -71,83 +107,134 @@ class TeacherAdminControllerIT {
         return result.getResponse().getCookie("access_token");
     }
 
-    private UUID teacherAccount(String email) {
-        var account = new Account(email, passwordEncoder.encode(PASSWORD), email, null);
-        account.recordFirstLogin();
-        var saved = accounts.save(account);
-        access.assignRole(saved.getId(), AccessConstants.RoleCodes.TEACHER);
-        return saved.getId();
+    private int postTeacher(Cookie admin, Object request) throws Exception {
+        return mockMvc.perform(post(PROFILES).cookie(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request))).andReturn().getResponse().getStatus();
+    }
+
+    private UUID createTeacher(Cookie admin, CreateTeacherRequest request) throws Exception {
+        var result = mockMvc.perform(post(PROFILES).cookie(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        return objectMapper.readValue(result.getResponse().getContentAsString(), UUID.class);
+    }
+
+    private CreateTeacherRequest teacher(String email, String name, TeacherPayTermsRequest terms) {
+        return new CreateTeacherRequest(email, name, branchId, List.of("Toán"), null, null, terms);
     }
 
     @Test
-    void createsThenListsATeacherProfile() throws Exception {
+    void createsAccountProfileAndPayTermsInOneStep() throws Exception {
         var admin = signIn("teacher-profile-admin@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var teacherAccountId = teacherAccount("teacher-profile-1@eduerp.local");
+        var terms = new TeacherPayTermsRequest(new BigDecimal("15000000"), START, START.plusMonths(2), 1);
 
-        var request = new CreateTeacherProfileRequest(teacherAccountId, List.of("Tiếng Anh", "IELTS"),
-                "0900000000", "Giáo viên IELTS 8.0");
-        var createResult = mockMvc.perform(post("/api/teachers/profiles").cookie(admin).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+        var profileId = createTeacher(admin, new CreateTeacherRequest("teacher-one-step@eduerp.local", "Cô Lan",
+                branchId, List.of("Tiếng Anh", "IELTS"), "0900000000", "Giáo viên IELTS 8.0", terms));
+
+        var account = accounts.findByTypedEmail("teacher-one-step@eduerp.local").orElseThrow();
+        assertThat(access.grants(account.getId(), AccessConstants.Resources.TEACHING, AccessConstants.Actions.READ))
+                .isTrue();
+        assertThat(teachers.teacherProfileExists(account.getId())).isTrue();
+
+        var listResult = mockMvc.perform(get(PROFILES).cookie(admin)).andReturn();
+        assertThat(listResult.getResponse().getContentAsString())
+                .contains("teacher-one-step@eduerp.local", "IELTS", "\"payConfigured\":true");
+
+        var pay = objectMapper.readTree(mockMvc.perform(get(PROFILES + "/" + profileId + "/pay").cookie(admin))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(pay.get("monthlySalary").asDouble()).isEqualTo(15000000.0);
+        assertThat(pay.get("dependentCount").asInt()).isEqualTo(1);
+
+        var facadeTerms = teachers.listPayTerms().stream()
+                .filter(payTerms -> payTerms.accountId().equals(account.getId())).findFirst().orElseThrow();
+        assertThat(facadeTerms.monthlySalary()).isEqualByComparingTo("15000000");
+    }
+
+    /** Mức lương không lộ qua API hồ sơ, và cần quyền lương để đọc riêng. */
+    @Test
+    void payIsHiddenFromProfileResponsesAndFromThoseWithoutPayrollPermission() throws Exception {
+        var admin = signIn("teacher-profile-admin-6@eduerp.local", AccessConstants.RoleCodes.ADMIN);
+        var outsider = signIn("teacher-profile-outsider@eduerp.local", AccessConstants.RoleCodes.TEACHER);
+        var profileId = createTeacher(admin, teacher("teacher-pay-hidden@eduerp.local", "Cô Mai", SALARY_TERMS));
+
+        var profile = mockMvc.perform(get(PROFILES + "/" + profileId).cookie(admin)).andReturn();
+        assertThat(profile.getResponse().getContentAsString()).doesNotContain("monthlySalary", "9870000");
+
+        var pay = mockMvc.perform(get(PROFILES + "/" + profileId + "/pay").cookie(outsider)).andReturn();
+        assertThat(pay.getResponse().getStatus()).isEqualTo(403);
+
+        var update = mockMvc.perform(put(PROFILES + "/" + profileId + "/pay").cookie(outsider).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(SALARY_TERMS)))
                 .andReturn();
-        assertThat(createResult.getResponse().getStatus()).isEqualTo(200);
-
-        var listResult = mockMvc.perform(get("/api/teachers/profiles").cookie(admin)).andReturn();
-        assertThat(listResult.getResponse().getStatus()).isEqualTo(200);
-        assertThat(listResult.getResponse().getContentAsString()).contains("teacher-profile-1@eduerp.local");
+        assertThat(update.getResponse().getStatus()).isEqualTo(403);
     }
 
     @Test
-    void rejectsCreatingAProfileForAnAccountWithoutTeacherRole() throws Exception {
-        var admin = signIn("teacher-profile-admin-2@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var studentAccount = new Account("wrong-role@eduerp.local", passwordEncoder.encode(PASSWORD), "Sai vai trò", null);
-        studentAccount.recordFirstLogin();
-        var saved = accounts.save(studentAccount);
-        access.assignRole(saved.getId(), AccessConstants.RoleCodes.STUDENT);
+    void updatingPayChangesTheTerms() throws Exception {
+        var admin = signIn("teacher-profile-admin-7@eduerp.local", AccessConstants.RoleCodes.ADMIN);
+        var profileId = createTeacher(admin, teacher("teacher-pay-change@eduerp.local", "Thầy Bình", SALARY_TERMS));
+        var newTerms = new TeacherPayTermsRequest(new BigDecimal("12000000"), START, START.plusMonths(1), 2);
 
-        var request = new CreateTeacherProfileRequest(saved.getId(), List.of("Toán"), null, null);
-        var result = mockMvc.perform(post("/api/teachers/profiles").cookie(admin).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andReturn();
+        var result = mockMvc.perform(put(PROFILES + "/" + profileId + "/pay").cookie(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(newTerms))).andReturn();
 
-        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        var pay = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(pay.get("monthlySalary").asDouble()).isEqualTo(12000000.0);
+        assertThat(pay.get("dependentCount").asInt()).isEqualTo(2);
     }
 
     @Test
-    void updatesATeacherProfile() throws Exception {
+    void refusesATeacherWithoutBranchSubjectsOrValidPayTerms() throws Exception {
+        var admin = signIn("teacher-profile-admin-8@eduerp.local", AccessConstants.RoleCodes.ADMIN);
+
+        assertThat(postTeacher(admin, new CreateTeacherRequest("no-branch@eduerp.local", "A", null, List.of("Toán"),
+                null, null, SALARY_TERMS))).isEqualTo(400);
+        assertThat(postTeacher(admin, new CreateTeacherRequest("no-subject@eduerp.local", "B", branchId, List.of(),
+                null, null, SALARY_TERMS))).isEqualTo(400);
+        assertThat(postTeacher(admin, new CreateTeacherRequest("no-pay@eduerp.local", "C", branchId, List.of("Toán"),
+                null, null, null))).isEqualTo(400);
+        assertThat(postTeacher(admin, teacher("bad-pay@eduerp.local", "D", new TeacherPayTermsRequest(
+                null, START, null, 0)))).isEqualTo(400);
+
+        assertThat(accounts.findByTypedEmail("bad-pay@eduerp.local")).as("lỗi lương không để lại tài khoản").isEmpty();
+    }
+
+    /** Giáo viên nghỉ: ngày ngừng là ngày làm việc cuối khi tính lương, mở lại thì xoá mốc đó. */
+    @Test
+    void deactivatingSetsTheLastWorkDateAndReactivatingClearsIt() throws Exception {
         var admin = signIn("teacher-profile-admin-3@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var teacherAccountId = teacherAccount("teacher-profile-2@eduerp.local");
-        var createResult = mockMvc.perform(post("/api/teachers/profiles").cookie(admin).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new CreateTeacherProfileRequest(teacherAccountId, List.of("Toán"), null, null))))
-                .andReturn();
-        var profileId = objectMapper.readValue(createResult.getResponse().getContentAsString(), UUID.class);
+        var email = "teacher-profile-2@eduerp.local";
+        var profileId = createTeacher(admin, teacher(email, "Thầy Nam", SALARY_TERMS));
+        var accountId = accounts.findByTypedEmail(email).orElseThrow().getId();
 
-        var updateResult = mockMvc.perform(patch("/api/teachers/profiles/" + profileId).cookie(admin).with(csrf())
+        var updateResult = mockMvc.perform(patch(PROFILES + "/" + profileId).cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new UpdateTeacherProfileRequest(List.of("Toán", "Lý"), "0911111111", "Cập nhật", false))))
+                                new UpdateTeacherProfileRequest(List.of("Toán", "Lý"), "0911111111", "Cập nhật"))))
                 .andReturn();
         assertThat(updateResult.getResponse().getStatus()).isEqualTo(200);
 
-        var listResult = mockMvc.perform(get("/api/teachers/profiles").cookie(admin)).andReturn();
-        assertThat(listResult.getResponse().getContentAsString()).contains("\"active\":false");
+        var getResult = mockMvc.perform(get(PROFILES + "/" + profileId).cookie(admin)).andReturn();
+        assertThat(getResult.getResponse().getContentAsString()).contains("\"active\":true", "Lý");
+        // Sửa hồ sơ không còn đổi trạng thái làm việc: cho nghỉ là thao tác riêng, có ngày nghỉ.
+        assertThat(lastWorkDateOf(accountId)).isNull();
+    }
+
+    private LocalDate lastWorkDateOf(UUID accountId) {
+        return teachers.listPayTerms().stream().filter(terms -> terms.accountId().equals(accountId)).findFirst()
+                .orElseThrow().lastWorkDate();
     }
 
     @Test
     void getsASingleTeacherProfileById() throws Exception {
         var admin = signIn("teacher-profile-admin-4@eduerp.local", AccessConstants.RoleCodes.ADMIN);
-        var teacherAccountId = teacherAccount("teacher-profile-3@eduerp.local");
-        var createResult = mockMvc.perform(post("/api/teachers/profiles").cookie(admin).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new CreateTeacherProfileRequest(teacherAccountId, List.of("Hoá"), "0922222222", "Mô tả"))))
-                .andReturn();
-        var profileId = objectMapper.readValue(createResult.getResponse().getContentAsString(), UUID.class);
+        var profileId = createTeacher(admin, new CreateTeacherRequest("teacher-profile-3@eduerp.local", "Cô Hoa",
+                branchId, List.of("Hoá"), "0922222222", "Mô tả", SALARY_TERMS));
 
-        var result = mockMvc.perform(get("/api/teachers/profiles/" + profileId).cookie(admin)).andReturn();
+        var result = mockMvc.perform(get(PROFILES + "/" + profileId).cookie(admin)).andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         assertThat(result.getResponse().getContentAsString())
@@ -158,7 +245,7 @@ class TeacherAdminControllerIT {
     void returns404ForAnUnknownTeacherProfileId() throws Exception {
         var admin = signIn("teacher-profile-admin-5@eduerp.local", AccessConstants.RoleCodes.ADMIN);
 
-        var result = mockMvc.perform(get("/api/teachers/profiles/" + UUID.randomUUID()).cookie(admin)).andReturn();
+        var result = mockMvc.perform(get(PROFILES + "/" + UUID.randomUUID()).cookie(admin)).andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(404);
         assertThat(result.getResponse().getContentAsString()).contains("TEACHERS_PROFILE_NOT_FOUND");

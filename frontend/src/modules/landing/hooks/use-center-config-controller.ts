@@ -1,3 +1,4 @@
+import { useSelectedBranch } from "@/entities/branch";
 import {
   useLandingAdminConfig,
   useLandingConsultations,
@@ -12,7 +13,10 @@ import type {
   RoadmapStep,
   WhyChooseFeature,
 } from "@/modules/landing/model/landing-schema";
+import { countNewConsultations } from "@/modules/landing/model/consultation-badge";
+import { APP_ROUTE } from "@/shared/constants/app-routes";
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 
 export const ADMIN_CONFIG_TAB = {
   info: "info",
@@ -22,13 +26,27 @@ export const ADMIN_CONFIG_TAB = {
 
 export type AdminConfigTabId = (typeof ADMIN_CONFIG_TAB)[keyof typeof ADMIN_CONFIG_TAB];
 
+/** Tab đang mở nằm trên URL để sidebar có thể dẫn thẳng vào danh sách đăng ký tư vấn. */
+export const CENTER_CONFIG_TAB_PARAM = "tab";
+
+export const CENTER_CONFIG_CONSULTATIONS_PATH = `${APP_ROUTE.centerConfig}?${CENTER_CONFIG_TAB_PARAM}=${ADMIN_CONFIG_TAB.consultations}`;
+
+const TAB_IDS: readonly string[] = Object.values(ADMIN_CONFIG_TAB);
+
+function parseTab(raw: string | null): AdminConfigTabId {
+  return raw !== null && TAB_IDS.includes(raw) ? (raw as AdminConfigTabId) : ADMIN_CONFIG_TAB.info;
+}
+
 export function useCenterConfigController() {
   const configQuery = useLandingAdminConfig();
-  const consultationsQuery = useLandingConsultations();
+  const { selectedBranchId } = useSelectedBranch();
+  const consultationsQuery = useLandingConsultations(selectedBranchId ?? undefined);
   const updateConfigMutation = useUpdateLandingConfig();
   const updateStatusMutation = useUpdateConsultationStatus();
 
-  const [activeTab, setActiveTab] = useState<AdminConfigTabId>(ADMIN_CONFIG_TAB.info);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseTab(searchParams.get(CENTER_CONFIG_TAB_PARAM));
+  const consultations = consultationsQuery.data ?? [];
   const [draftConfig, setDraftConfig] = useState<LandingContentConfig | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
@@ -131,15 +149,20 @@ export function useCenterConfigController() {
     updateStatusMutation.mutate({ id, status });
   };
 
+  const handleSelectTab = (tab: AdminConfigTabId) => {
+    setSearchParams({ [CENTER_CONFIG_TAB_PARAM]: tab }, { replace: true });
+  };
+
   return {
     activeTab,
     currentConfig,
-    consultations: consultationsQuery.data ?? [],
+    consultations,
+    newConsultationCount: countNewConsultations(consultations),
     isLoadingConfig: configQuery.isLoading,
     isLoadingConsultations: consultationsQuery.isLoading,
     isSaving: updateConfigMutation.isPending,
     saveMessage,
-    onSelectTab: setActiveTab,
+    onSelectTab: handleSelectTab,
     onCenterInfoChange: handleCenterInfoChange,
     onRoadmapChange: handleRoadmapChange,
     onRoadmapFeaturesTextChange: handleRoadmapFeaturesTextChange,

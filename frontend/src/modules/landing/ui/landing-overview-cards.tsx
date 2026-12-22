@@ -24,7 +24,7 @@ export function LandingOverviewCards({ stats, onSelectTab }: LandingOverviewCard
               Phần 1: Chương Trình Đào Tạo Live
             </span>
             <h3 className="mt-1.5 text-[17px] font-extrabold text-[#1e293b]">
-              {stats.activeCourseCount} Khoá Học & {stats.activeClassCount} Lớp Đang Mở →
+              {stats.activeCourseCount} Khoá Học & {stats.activeClassCount} Lớp Sắp Khai Giảng →
             </h3>
             <p className="mt-1 text-[13px] text-[#64748b]">
               Tra cứu học phí niêm yết, cấu trúc cột điểm đánh giá và thời khoá biểu từng lớp

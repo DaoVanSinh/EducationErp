@@ -1,5 +1,6 @@
 package com.eduerp.modules.billing.usecase;
 
+import com.eduerp.modules.billing.internal.access.BillingBranchGuard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,13 +20,16 @@ import com.eduerp.modules.billing.EnrollmentNotFoundException;
 import com.eduerp.modules.billing.MinimumComboSizeException;
 import com.eduerp.modules.billing.StudentMismatchInComboException;
 import com.eduerp.modules.billing.dto.CreateComboRequest;
+import com.eduerp.modules.billing.internal.TuitionInvoiceIssuer;
 import com.eduerp.modules.billing.internal.model.Combo;
 import com.eduerp.modules.billing.internal.model.ComboDiscountTier;
+import com.eduerp.modules.billing.internal.pricing.EnrollmentDiscounts;
 import com.eduerp.modules.billing.internal.repository.ComboDiscountTierRepository;
 import com.eduerp.modules.billing.internal.repository.ComboRepository;
 import com.eduerp.modules.courses.CoursesManagement;
 import com.eduerp.modules.enrollment.EnrollmentConstants;
 import com.eduerp.modules.enrollment.EnrollmentManagement;
+import com.eduerp.modules.students.StudentsManagement;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -46,8 +50,11 @@ class CreateComboTest {
     private final EnrollmentManagement enrollmentManagement = mock(EnrollmentManagement.class);
     private final CoursesManagement coursesManagement = mock(CoursesManagement.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final EnrollmentDiscounts discounts = mock(EnrollmentDiscounts.class);
+    private final TuitionInvoiceIssuer issuer = mock(TuitionInvoiceIssuer.class);
     private final CreateCombo useCase =
-            new CreateCombo(combos, tiers, enrollmentManagement, coursesManagement, events);
+            new CreateCombo(combos, tiers, enrollmentManagement, coursesManagement, events, mock(BillingBranchGuard.class),
+                    discounts, mock(StudentsManagement.class), issuer);
 
     private final UUID actorAccountId = UUID.randomUUID();
     private final UUID actorBranchId = UUID.randomUUID();
@@ -59,14 +66,15 @@ class CreateComboTest {
     private final UUID englishCourseId = UUID.randomUUID();
 
     private CreateComboRequest request(UUID... enrollmentIds) {
-        return new CreateComboRequest(studentProfileId, List.of(enrollmentIds), DUE_DATE);
+        return new CreateComboRequest(studentProfileId, List.of(enrollmentIds));
     }
 
     private void stubEnrollment(UUID enrollmentId, UUID courseId, UUID ownerStudentProfileId, UUID branchId,
             EnrollmentConstants.EnrollmentStatus status) {
         when(enrollmentManagement.getEnrollment(enrollmentId)).thenReturn(Optional.of(
                 new EnrollmentManagement.EnrollmentSummaryResponse(enrollmentId, ownerStudentProfileId, courseId,
-                        branchId, status)));
+                        branchId, status, UUID.randomUUID())));
+        when(issuer.earliestDueDateOf(any())).thenReturn(DUE_DATE);
     }
 
     private void stubTwoActiveEnrollments() {

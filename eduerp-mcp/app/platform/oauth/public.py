@@ -1,5 +1,10 @@
 """Public facade for OAuth 2.1 + PKCE and Bearer Token authentication."""
 
+from app.platform.oauth.cimd import CimdClient as CimdClient
+from app.platform.oauth.cimd import CimdClientResolver as CimdClientResolver
+from app.platform.oauth.cimd import CimdHttpFetcher as CimdHttpFetcher
+from app.platform.oauth.cimd import CimdMetadata as CimdMetadata
+from app.platform.oauth.cimd import CimdRules as CimdRules
 from app.platform.oauth.constants import OAuthConstants as OAuthConstants
 from app.platform.oauth.crypto import OAuthCrypto as OAuthCrypto
 from app.platform.oauth.http import OAuthHttpEndpoints as OAuthHttpEndpoints

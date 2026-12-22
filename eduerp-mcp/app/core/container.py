@@ -16,7 +16,9 @@ from app.modules.eduerp.public import EduErpMcpToolService, build_eduerp_mcp_spe
 from app.platform.audit.public import AuditService
 from app.platform.catalog.public import McpCatalogService
 from app.platform.identity.public import IdentityService
+from app.platform.oauth.constants import OAuthConstants
 from app.platform.oauth.public import (
+    CimdClientResolver,
     HubTokenVerifier,
     OAuthHttpEndpoints,
     OAuthStore,
@@ -76,6 +78,7 @@ def build_container(
         sealer=sealer,
         store=oauth_store,
         identity=identity,
+        resource_url=f"{cfg.public_url.rstrip('/')}{OAuthConstants.Routes.MCP_RESOURCE}",
     )
     oauth_http = OAuthHttpEndpoints(
         public_url=cfg.public_url,
@@ -85,6 +88,7 @@ def build_container(
         store=oauth_store,
         sessions=sessions,
         audit=audit,
+        cimd=CimdClientResolver(trusted_hosts=tuple(cfg.allowed_cimd_hosts)),
     )
     personal_http = PersonalMcpHttpEndpoints(
         public_url=cfg.public_url,

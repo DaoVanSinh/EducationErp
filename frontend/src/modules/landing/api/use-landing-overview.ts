@@ -5,7 +5,8 @@ import type {
   LandingContentConfig,
   SubmitConsultationPayload,
 } from "@/modules/landing/model/landing-schema";
-import { QUERY_STALE_TIME_MS } from "@/shared/constants/query-config";
+import { countNewConsultations } from "@/modules/landing/model/consultation-badge";
+import { QUERY_POLL_INTERVAL_MS, QUERY_STALE_TIME_MS } from "@/shared/constants/query-config";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export function useLandingOverview() {
@@ -43,10 +44,25 @@ export function useUpdateLandingConfig() {
   });
 }
 
-export function useLandingConsultations() {
+export function useLandingConsultations(branchId?: string) {
   return useQuery({
-    queryKey: landingKeys.consultations(),
-    queryFn: () => landingApi.listConsultations(),
+    queryKey: landingKeys.consultationList(branchId),
+    queryFn: () => landingApi.listConsultations(branchId),
+  });
+}
+
+/**
+ * Số đăng ký tư vấn mới cho badge trên sidebar. Dùng chung query key với trang danh sách nên hai nơi
+ * chung một bản dữ liệu; tự tải lại theo nhịp và khi người dùng quay lại tab trình duyệt.
+ */
+export function useNewConsultationCount(branchId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: landingKeys.consultationList(branchId),
+    queryFn: () => landingApi.listConsultations(branchId),
+    enabled,
+    refetchInterval: QUERY_POLL_INTERVAL_MS.newConsultations,
+    refetchOnWindowFocus: true,
+    select: countNewConsultations,
   });
 }
 

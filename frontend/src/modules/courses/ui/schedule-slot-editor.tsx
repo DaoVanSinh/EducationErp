@@ -1,4 +1,5 @@
-import { DAY_OF_WEEK, DAY_OF_WEEK_LABEL, type WeeklyScheduleSlot } from "@/entities/class";
+import { DAY_OF_WEEK_LABEL, type WeeklyScheduleSlot } from "@/entities/class";
+import { firstFreeDay, withEndTime, withStartTime } from "@/modules/courses/model/session-time";
 import { GlassButton } from "@/shared/ui/glass-button";
 import { GlassInput } from "@/shared/ui/glass-input";
 import { GlassSelect } from "@/shared/ui/glass-select";
@@ -12,14 +13,20 @@ export interface ScheduleSlotEditorProps {
 }
 
 const DAY_OPTIONS = Object.entries(DAY_OF_WEEK_LABEL) as [WeeklyScheduleSlot["dayOfWeek"], string][];
+/** Buổi mới thêm mặc định 18:00, giờ kết thúc tự tính (18:00 - 19:30). */
+const DEFAULT_START = "18:00";
 
 export function ScheduleSlotEditor({ slots, onChange }: ScheduleSlotEditorProps) {
   const addSlot = () => {
-    onChange([...slots, { dayOfWeek: DAY_OF_WEEK.mon, startTime: "18:00", endTime: "20:00" }]);
+    onChange([...slots, withStartTime({ dayOfWeek: firstFreeDay(slots), startTime: "", endTime: "" }, DEFAULT_START)]);
+  };
+
+  const replaceSlot = (index: number, next: (slot: WeeklyScheduleSlot) => WeeklyScheduleSlot) => {
+    onChange(slots.map((slot, i) => (i === index ? next(slot) : slot)));
   };
 
   const updateSlot = (index: number, patch: Partial<WeeklyScheduleSlot>) => {
-    onChange(slots.map((slot, i) => (i === index ? { ...slot, ...patch } : slot)));
+    replaceSlot(index, (slot) => ({ ...slot, ...patch }));
   };
 
   const removeSlot = (index: number) => {
@@ -30,30 +37,37 @@ export function ScheduleSlotEditor({ slots, onChange }: ScheduleSlotEditorProps)
     <div className="flex flex-col gap-2">
       {slots.map((slot, index) => (
         <div key={index} className="flex items-center gap-2">
-          <GlassSelect
-            value={slot.dayOfWeek}
-            onChange={(event) => updateSlot(index, { dayOfWeek: event.target.value as WeeklyScheduleSlot["dayOfWeek"] })}
-            className="w-32"
-          >
-            {DAY_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </GlassSelect>
-          <GlassInput
-            type="time"
-            value={slot.startTime}
-            onChange={(event) => updateSlot(index, { startTime: event.target.value })}
-            className="w-28"
-          />
+          {/* Ô nhập luôn w-full, nên độ rộng đặt ở khung bọc ngoài. */}
+          <div className="min-w-0 flex-1">
+            <GlassSelect
+              aria-label="Thứ"
+              value={slot.dayOfWeek}
+              onChange={(event) => updateSlot(index, { dayOfWeek: event.target.value as WeeklyScheduleSlot["dayOfWeek"] })}
+            >
+              {DAY_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </GlassSelect>
+          </div>
+          <div className="w-32 shrink-0">
+            <GlassInput
+              type="time"
+              aria-label="Giờ bắt đầu"
+              value={slot.startTime}
+              onChange={(event) => replaceSlot(index, (current) => withStartTime(current, event.target.value))}
+            />
+          </div>
           <span className="text-slate-400">–</span>
-          <GlassInput
-            type="time"
-            value={slot.endTime}
-            onChange={(event) => updateSlot(index, { endTime: event.target.value })}
-            className="w-28"
-          />
+          <div className="w-32 shrink-0">
+            <GlassInput
+              type="time"
+              aria-label="Giờ kết thúc"
+              value={slot.endTime}
+              onChange={(event) => replaceSlot(index, (current) => withEndTime(current, event.target.value))}
+            />
+          </div>
           <GlassButton
             type="button"
             variant="ghost"

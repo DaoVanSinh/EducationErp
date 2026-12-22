@@ -13,7 +13,7 @@ Build a production-grade `eduerp-mcp` service in `EducationErp` derived from the
 ## 2. Scope
 
 ### In Scope
-1. **Shared PostgreSQL Migration (`V27__create_mcp_tables.sql`)**:
+1. **Shared PostgreSQL Migration (`V33__create_mcp_tables.sql`)**:
    - Create `mcp` schema and tables (`mcp.mcp_instances`, `mcp.oauth_connectors`, `mcp.oauth_used_codes`, `mcp.oauth_families`, `mcp.connections`, `mcp.audit`) + seed the default `eduerp` MCP instance.
 2. **New `eduerp-mcp/` Service (Python 3.12 / FastMCP / Starlette / SQLAlchemy Core / Redis)**:
    - Strip unnecessary external modules (`plane`, DX SSO, admin catalog CRUD) from `mcp-hub/backend/` while preserving the modular tier/strata architecture (`shared -> infrastructure -> integrations -> runtime -> platform -> modules -> api -> core`) and `scripts/check_backend_boundaries.py`.
@@ -66,7 +66,7 @@ Build a production-grade `eduerp-mcp` service in `EducationErp` derived from the
 
 | Layer / Component | Path | Impact |
 |---|---|---|
-| **Database Migration** | `backend/src/main/resources/db/migration/V27__create_mcp_tables.sql` | Adds `mcp` schema & OAuth/MCP tables in shared PostgreSQL |
+| **Database Migration** | `backend/src/main/resources/db/migration/V33__create_mcp_tables.sql` | Adds `mcp` schema & OAuth/MCP tables in shared PostgreSQL |
 | **MCP Service** | `eduerp-mcp/` | New Python 3.12 FastMCP + Starlette service sharing PostgreSQL & Redis with Spring Boot |
 | **Frontend Constants** | `frontend/src/shared/constants/{app-routes,api-routes}.ts` | Adds `/mcp-connector` route and `/api/mcp/my/*` endpoints |
 | **Frontend Auth Redirect** | `frontend/src/app/router/redirect-when-signed-in.tsx`, `frontend/src/modules/auth/*` | Supports `?next=/oauth/authorize...` full-page redirect for OAuth 2.1 consent flow |
@@ -78,7 +78,7 @@ Build a production-grade `eduerp-mcp` service in `EducationErp` derived from the
 
 ## 5. Numbered Steps
 
-1. Create `backend/src/main/resources/db/migration/V27__create_mcp_tables.sql` for the `mcp` schema and tables.
+1. Create `backend/src/main/resources/db/migration/V33__create_mcp_tables.sql` for the `mcp` schema and tables.
 2. Create `eduerp-mcp/` core foundation (`pyproject.toml`, `Dockerfile`, `main.py`, `scripts/check_backend_boundaries.py`, `app/shared/`, `app/infrastructure/`, `app/runtime/`).
 3. Implement `eduerp-mcp/app/integrations/cache/` (shared Redis client + EduERP permission/blacklist keys) and `eduerp-mcp/app/integrations/eduerp/` (HTTP client to EduERP Spring Boot backend).
 4. Implement `eduerp-mcp/app/platform/` (`audit`, `catalog`, `identity`, `permissions`, `sessions`, `oauth`, `personal`).

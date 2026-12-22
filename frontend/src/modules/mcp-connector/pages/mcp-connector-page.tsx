@@ -60,9 +60,7 @@ export function McpConnectorPage() {
 
       <McpCredentialsCard
         connector={controller.connector}
-        revealedSecret={controller.revealedSecret}
         revealedBearerToken={controller.revealedBearerToken}
-        secretPreview={controller.secretPreview}
         bearerTokenPreview={controller.bearerTokenPreview}
         copiedField={controller.copiedField}
         isRotatingSecret={controller.isRotatingSecret}

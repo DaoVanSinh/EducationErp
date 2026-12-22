@@ -14,6 +14,7 @@ class OAuthConstants:
     REFRESH_TOKEN_TTL_SECONDS = 86400 * 30
 
     DEFAULT_SCOPE = "mcp"
+    RESPONSE_TYPE_CODE = "code"
     CODE_CHALLENGE_METHOD_S256 = "S256"
 
     GRANT_AUTHORIZATION_CODE = "authorization_code"
@@ -102,6 +103,39 @@ class OAuthConstants:
         "chat.openai.com/connector_platform_oauth_redirect",
     )
 
+    class Cimd:
+        """OAuth Client ID Metadata Document (draft-ietf-oauth-client-id-metadata-document)."""
+
+        SCHEME = "https"
+        # Cột client_id trong schema mcp là String(96).
+        MAX_CLIENT_ID_LENGTH = 96
+        FETCH_TIMEOUT_SECONDS = 10.0
+        FETCH_OVERALL_TIMEOUT_SECONDS = 30.0
+        MAX_DOCUMENT_BYTES = 5120
+        HTTP_OK = 200
+        # Cache theo Cache-Control của client; thiếu header thì giữ 5 phút, tối đa 1 giờ.
+        DEFAULT_CACHE_SECONDS = 300
+        MAX_CACHE_SECONDS = 3600
+        CACHE_CONTROL_HEADER = "cache-control"
+        NO_CACHE_DIRECTIVES = ("no-store", "no-cache")
+        MAX_AGE_DIRECTIVE = "max-age="
+        LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "[::1]", "::1")
+        DEFAULT_TRUSTED_HOSTS = ("claude.ai", "chatgpt.com")
+        # Máy chủ chỉ nhận client CIMD công khai (PKCE), không nhận private_key_jwt.
+        TOKEN_AUTH_METHODS = ("none",)
+
+        class Errors:
+            NOT_TRUSTED = "Ứng dụng AI này chưa nằm trong danh sách được phép kết nối."
+            BAD_URL = "Client ID dạng URL không hợp lệ."
+            FETCH_FAILED = "Không tải được thông tin ứng dụng AI. Vui lòng thử lại sau."
+            INVALID_DOCUMENT = "Thông tin ứng dụng AI không hợp lệ."
+            CLIENT_ID_MISMATCH = "Thông tin ứng dụng AI không khớp với Client ID."
+            REDIRECT_MISMATCH = "Địa chỉ redirect_uri không khớp với thông tin ứng dụng AI."
+            GRANT_NOT_ALLOWED = "Ứng dụng AI không khai báo luồng authorization_code."
+            AUTH_METHOD_NOT_SUPPORTED = (
+                "Ứng dụng AI này muốn cách xác thực mà DS Academy chưa hỗ trợ (chỉ hỗ trợ none + PKCE)."
+            )
+
     class Routes:
         LOGO = "/oauth/logo.png"
         AUTHORIZE = "/oauth/authorize"
@@ -109,4 +143,5 @@ class OAuthConstants:
         REVOKE = "/oauth/revoke"
         WELL_KNOWN_AUTH_SERVER = "/.well-known/oauth-authorization-server"
         WELL_KNOWN_PROTECTED_RESOURCE = "/.well-known/oauth-protected-resource"
+        MCP_RESOURCE = "/mcp/eduerp"
         LOGIN_REDIRECT_PATH = "/login"

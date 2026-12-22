@@ -13,6 +13,7 @@ from starlette.routing import Route
 
 from app.infrastructure.sealer import Sealer
 from app.platform.audit.public import AuditService
+from app.platform.oauth.cimd import CimdClientResolver, CimdRules
 from app.platform.oauth.consent_view import OAuthConsentRenderer
 from app.platform.oauth.constants import OAuthConstants
 from app.platform.oauth.crypto import OAuthCrypto
@@ -34,6 +35,14 @@ class AuthorizeParams:
     code_challenge_method: str
     scope: str
     resource: str
+
+
+@dataclass(frozen=True)
+class AuthorizeCheck:
+    """Outcome of validating an authorize request: an error, or the label shown on consent."""
+
+    error: str | None
+    client_label: str = ""
 
 
 class OAuthRedirectRules:
@@ -84,6 +93,7 @@ class OAuthHttpEndpoints:
         store: OAuthStore,
         sessions: ErpSessionService,
         audit: AuditService,
+        cimd: CimdClientResolver,
     ) -> None:
         self._public_url = public_url.rstrip("/")
         self._allowed_hosts = allowed_redirect_hosts
@@ -92,6 +102,7 @@ class OAuthHttpEndpoints:
         self._store = store
         self._sessions = sessions
         self._audit = audit
+        self._cimd = cimd
 
     @helper
     def routes(self) -> list[Route]:
@@ -103,6 +114,17 @@ class OAuthHttpEndpoints:
             ),
             Route(
                 OAuthConstants.Routes.WELL_KNOWN_PROTECTED_RESOURCE,
+                self.protected_resource_metadata,
+                methods=["GET"],
+            ),
+            # RFC 9728: client MCP tìm metadata theo đường dẫn của resource trước, rồi mới tới đường dẫn gốc.
+            Route(
+                f"{OAuthConstants.Routes.WELL_KNOWN_PROTECTED_RESOURCE}{OAuthConstants.Routes.MCP_RESOURCE}",
+                self.protected_resource_metadata,
+                methods=["GET"],
+            ),
+            Route(
+                f"{OAuthConstants.Routes.WELL_KNOWN_PROTECTED_RESOURCE}{OAuthConstants.Routes.MCP_RESOURCE}/",
                 self.protected_resource_metadata,
                 methods=["GET"],
             ),
@@ -147,7 +169,7 @@ class OAuthHttpEndpoints:
                 "authorization_endpoint": f"{self._public_url}{OAuthConstants.Routes.AUTHORIZE}",
                 "token_endpoint": f"{self._public_url}{OAuthConstants.Routes.TOKEN}",
                 "revocation_endpoint": f"{self._public_url}{OAuthConstants.Routes.REVOKE}",
-                "response_types_supported": ["code"],
+                "response_types_supported": [OAuthConstants.RESPONSE_TYPE_CODE],
                 "grant_types_supported": [
                     OAuthConstants.GRANT_AUTHORIZATION_CODE,
                     OAuthConstants.GRANT_REFRESH_TOKEN,
@@ -155,13 +177,17 @@ class OAuthHttpEndpoints:
                 "token_endpoint_auth_methods_supported": ["client_secret_post", "none"],
                 "code_challenge_methods_supported": [OAuthConstants.CODE_CHALLENGE_METHOD_S256],
                 "scopes_supported": [OAuthConstants.DEFAULT_SCOPE],
+                "authorization_response_iss_parameter_supported": True,
+                # Claude.ai và ChatGPT gửi client_id là URL tài liệu metadata (CIMD),
+                # nên người dùng không cần nhập Client ID/Secret.
+                "client_id_metadata_document_supported": True,
             }
         )
 
     async def protected_resource_metadata(self, _request: Request) -> JSONResponse:
         return JSONResponse(
             {
-                "resource": f"{self._public_url}/mcp/eduerp",
+                "resource": f"{self._public_url}{OAuthConstants.Routes.MCP_RESOURCE}",
                 "authorization_servers": [self._public_url],
                 "bearer_methods_supported": ["header"],
                 "scopes_supported": [OAuthConstants.DEFAULT_SCOPE],
@@ -185,29 +211,47 @@ class OAuthHttpEndpoints:
         )
 
     @rule
-    def _validate_authorize_request(
-        self, actor: Actor, params: AuthorizeParams
-    ) -> str | None:
+    def _request_shape_error(self, params: AuthorizeParams) -> str | None:
         if not params.client_id or not params.redirect_uri:
             return "Thiếu client_id hoặc redirect_uri."
         if not OAuthRedirectRules.is_allowed_redirect_uri(
             params.redirect_uri, self._allowed_hosts, self._allowed_prefixes
         ):
             return "Địa chỉ redirect_uri không nằm trong danh sách ứng dụng AI được phép."
-        if params.response_type != "code":
+        if params.response_type != OAuthConstants.RESPONSE_TYPE_CODE:
             return "Chỉ hỗ trợ response_type=code (OAuth 2.1)."
         if (
             not params.code_challenge
             or params.code_challenge_method != OAuthConstants.CODE_CHALLENGE_METHOD_S256
         ):
             return "Yêu cầu PKCE với code_challenge_method=S256."
-        lookup = self._store.get_connector_by_client_id(params.client_id)
+        return None
+
+    @helper
+    def _legacy_client_error(self, actor: Actor, client_id: str) -> str | None:
+        """Client ID cũ dạng ``mcp_...`` gắn với một tài khoản: chỉ chủ tài khoản được dùng."""
+        lookup = self._store.get_connector_by_client_id(client_id)
         if lookup is None:
             return "Client ID không tồn tại. Vui lòng kiểm tra lại trong trang Kết nối AI (MCP)."
         connector, _ = lookup
         if not connector.enabled or connector.account_id != actor.principal_id:
             return "Client ID này không thuộc về tài khoản DS Academy đang đăng nhập của bạn."
         return None
+
+    @helper
+    async def _validate_authorize_request(
+        self, actor: Actor, params: AuthorizeParams
+    ) -> AuthorizeCheck:
+        shape_error = self._request_shape_error(params)
+        if shape_error is not None:
+            return AuthorizeCheck(error=shape_error)
+        if CimdRules.is_cimd_client_id(params.client_id):
+            resolved = await self._cimd.resolve(params.client_id, params.redirect_uri)
+            if isinstance(resolved, str):
+                return AuthorizeCheck(error=resolved)
+            return AuthorizeCheck(error=None, client_label=resolved.display_name)
+        legacy_error = self._legacy_client_error(actor, params.client_id)
+        return AuthorizeCheck(error=legacy_error, client_label=params.client_id)
 
     @helper
     def _render_error_page(self, message: str, status_code: int = 400) -> HTMLResponse:
@@ -218,7 +262,9 @@ class OAuthHttpEndpoints:
         )
 
     @helper
-    def _render_consent_page(self, actor: Actor, params: AuthorizeParams) -> HTMLResponse:
+    def _render_consent_page(
+        self, actor: Actor, params: AuthorizeParams, client_label: str
+    ) -> HTMLResponse:
         assert actor.principal_id is not None
         csrf = self._sessions.mint_consent_csrf(actor.principal_id)
         _, app_name, _ = OAuthAppNaming.resolve_app_metadata(params.redirect_uri)
@@ -237,7 +283,7 @@ class OAuthHttpEndpoints:
         mcp_title = f"{OAuthConstants.ConsentCopy.MCP_TITLE} · {app_name}"
         return HTMLResponse(
             OAuthConsentRenderer.render_consent(
-                client_id=params.client_id,
+                client_id=client_label,
                 account=account_label,
                 mcp_title=mcp_title,
                 hidden_fields=hidden_fields,
@@ -259,10 +305,10 @@ class OAuthHttpEndpoints:
             return RedirectResponse(login_url, status_code=302)
 
         params = self._extract_authorize_params(dict(request.query_params))
-        err = self._validate_authorize_request(actor, params)
-        if err is not None:
-            return self._render_error_page(err, status_code=400)
-        return self._render_consent_page(actor, params)
+        check = await self._validate_authorize_request(actor, params)
+        if check.error is not None:
+            return self._render_error_page(check.error, status_code=400)
+        return self._render_consent_page(actor, params, check.client_label)
 
     async def authorize_post(self, request: Request) -> Response:
         actor = self._sessions.current_actor(request)
@@ -282,9 +328,9 @@ class OAuthHttpEndpoints:
             )
 
         params = self._extract_authorize_params(form_dict)
-        err = self._validate_authorize_request(actor, params)
-        if err is not None:
-            return self._render_error_page(err, status_code=400)
+        check = await self._validate_authorize_request(actor, params)
+        if check.error is not None:
+            return self._render_error_page(check.error, status_code=400)
 
         decision = form_dict.get(
             OAuthConstants.Decisions.FIELD, OAuthConstants.Decisions.APPROVE
@@ -295,6 +341,7 @@ class OAuthHttpEndpoints:
                 {
                     "error": OAuthConstants.OAuthErrors.ACCESS_DENIED,
                     "state": params.state,
+                    "iss": self._public_url,
                 },
             )
             return RedirectResponse(denied_url, status_code=303)
@@ -320,7 +367,7 @@ class OAuthHttpEndpoints:
         )
         redirect_to = OAuthRedirectRules.append_query(
             params.redirect_uri,
-            {"code": code, "state": params.state},
+            {"code": code, "state": params.state, "iss": self._public_url},
         )
         return RedirectResponse(redirect_to, status_code=303)
 
@@ -376,7 +423,6 @@ class OAuthHttpEndpoints:
         client_id = form_dict.get("client_id", "").strip()
         redirect_uri = form_dict.get("redirect_uri", "").strip()
         code_verifier = form_dict.get("code_verifier", "").strip()
-        client_secret = form_dict.get("client_secret", "").strip()
 
         sealed_cid = str(unsealed.get("cid") or "")
         if client_id and client_id != sealed_cid:
@@ -385,14 +431,23 @@ class OAuthHttpEndpoints:
             return JSONResponse({"error": OAuthConstants.OAuthErrors.INVALID_GRANT}, status_code=400)
         if not OAuthCrypto.verify_pkce_s256(code_verifier, str(unsealed.get("cc") or "")):
             return JSONResponse({"error": OAuthConstants.OAuthErrors.INVALID_GRANT}, status_code=400)
-
-        lookup = self._store.get_connector_by_client_id(sealed_cid)
-        if lookup is None or not lookup[0].enabled:
-            return JSONResponse({"error": OAuthConstants.OAuthErrors.INVALID_CLIENT}, status_code=401)
-        _, secret_hash = lookup
-        if client_secret and not OAuthCrypto.verify_secret(client_secret, secret_hash):
+        if not self._client_authentication_ok(sealed_cid, form_dict):
             return JSONResponse({"error": OAuthConstants.OAuthErrors.INVALID_CLIENT}, status_code=401)
         return sealed_cid
+
+    @helper
+    def _client_authentication_ok(self, sealed_cid: str, form_dict: dict[str, str]) -> bool:
+        client_secret = form_dict.get("client_secret", "").strip()
+        if CimdRules.is_cimd_client_id(sealed_cid):
+            # Client CIMD là client công khai (token_endpoint_auth_method=none): PKCE đã
+            # chứng minh đúng người xin code; không nhận secret hay client_assertion.
+            client_assertion = form_dict.get("client_assertion", "").strip()
+            return not client_secret and not client_assertion
+        lookup = self._store.get_connector_by_client_id(sealed_cid)
+        if lookup is None or not lookup[0].enabled:
+            return False
+        _, secret_hash = lookup
+        return not client_secret or OAuthCrypto.verify_secret(client_secret, secret_hash)
 
     @helper
     def _handle_authorization_code_grant(self, form_dict: dict[str, str]) -> JSONResponse:

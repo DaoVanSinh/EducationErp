@@ -1,4 +1,6 @@
 import type { CourseFilterCategory } from "@/modules/landing/hooks/use-landing-catalog-filter";
+import { useShowMore } from "@/modules/landing/hooks/use-show-more";
+import { LandingShowMoreButton } from "@/modules/landing/ui/landing-show-more-button";
 import { LANDING_SECTION_ID, type LandingCourse } from "@/modules/landing/model/landing-schema";
 import { LandingCourseCard } from "@/modules/landing/ui/landing-course-card";
 import { LandingSectionHeader } from "@/modules/landing/ui/landing-section-header";
@@ -26,14 +28,17 @@ export function LandingCourseGrid({
   onSearchChange,
   onOpenCourseDetail,
 }: LandingCourseGridProps) {
+  // Đổi cơ sở hoặc từ khoá thì về 6 khoá đầu của kết quả mới.
+  const showMore = useShowMore(filteredCourses, LANDING_SECTION_ID.courses, `${selectedCategory}|${searchQuery}`);
+
   return (
     <section id={LANDING_SECTION_ID.courses} className="bg-[#fffaf5] py-20 lg:py-24">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <LandingSectionHeader
-          badge="KHOÁ HỌC & LỚP ĐANG TUYỂN SINH"
+          badge="KHOÁ HỌC & LỚP SẮP KHAI GIẢNG"
           title="Danh mục"
           highlight="Khoá học & Lịch khai giảng"
-          subtitle="Khám phá chi tiết chương trình học, mức học phí niêm yết, tiêu chí đánh giá và lịch học các lớp đang tuyển sinh tại từng cơ sở."
+          subtitle="Khám phá chi tiết chương trình học, mức học phí niêm yết, tiêu chí đánh giá và lịch học của các lớp sắp khai giảng tại từng cơ sở."
         />
 
         <div className="mb-10 flex flex-col items-stretch justify-between gap-4 rounded-[24px] border border-[#ffedd5] bg-white p-4 shadow-[0_4px_20px_rgba(255,140,66,0.05)] lg:flex-row lg:items-center">
@@ -90,14 +95,14 @@ export function LandingCourseGrid({
               Không tìm thấy khoá học phù hợp với bộ lọc hiện tại
             </p>
             <p className="mt-1 text-[13.5px] text-[#64748b]">
-              Hãy thử chọn danh mục &ldquo;Tất cả khoá học&rdquo; hoặc thay đổi từ khoá tìm kiếm.
+              Hãy thử chọn &ldquo;Tất cả cơ sở&rdquo; hoặc thay đổi từ khoá tìm kiếm. Bạn cũng có thể để lại thông tin, trung tâm sẽ báo khi có lớp mới.
             </p>
           </div>
         )}
 
         {!isLoading && filteredCourses.length > 0 && (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredCourses.map((course, index) => (
+            {showMore.visibleItems.map((course, index) => (
               <LandingCourseCard
                 key={course.id}
                 course={course}
@@ -106,6 +111,16 @@ export function LandingCourseGrid({
               />
             ))}
           </div>
+        )}
+
+        {!isLoading && (
+          <LandingShowMoreButton
+            hiddenCount={showMore.hiddenCount}
+            canCollapse={showMore.canCollapse}
+            noun="khoá học"
+            onShowMore={showMore.showMore}
+            onCollapse={showMore.collapse}
+          />
         )}
       </div>
     </section>

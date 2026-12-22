@@ -9,12 +9,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.time.YearMonth;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.UuidGenerator;
 
+/** Một kỳ lương là trọn một tháng dương lịch, mỗi tháng đúng một kỳ. Hai trạng thái: Nháp → Đã chốt. */
 @Entity
 @Table(name = "payroll_runs", uniqueConstraints = @UniqueConstraint(columnNames = {"year", "month"}))
 @Getter
@@ -36,25 +38,19 @@ public class PayrollRun {
     @Column(nullable = false)
     private PayrollConstants.PayrollRunStatus status;
 
-    @Column(name = "rejection_reason", length = 1000)
-    private String rejectionReason;
-
     public PayrollRun(int year, int month) {
         this.year = year;
         this.month = month;
         this.status = PayrollConstants.PayrollRunStatus.DRAFT;
     }
 
-    public void submitForApproval() {
-        this.status = PayrollConstants.PayrollRunStatus.PENDING_APPROVAL;
+    public YearMonth getPeriod() {
+        return YearMonth.of(year, month);
     }
 
+    /** Chốt kỳ: khoá số liệu, giáo viên thấy phiếu, chi nhánh bắt đầu chi trả. */
     public void approve() {
         this.status = PayrollConstants.PayrollRunStatus.APPROVED;
     }
 
-    public void reject(String reason) {
-        this.status = PayrollConstants.PayrollRunStatus.DRAFT;
-        this.rejectionReason = reason;
-    }
 }

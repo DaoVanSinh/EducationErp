@@ -17,17 +17,35 @@ export const APP_ROUTE = {
   teacherDetail: "/admin/teachers/:profileId",
   students: "/admin/students",
   studentDetail: "/admin/students/:profileId",
-  payrollContracts: "/admin/payroll/contracts",
   payrollRuns: "/admin/payroll/runs",
   payrollRunDetail: "/admin/payroll/runs/:runId",
+  branchPayslips: "/admin/payroll/branch-payslips",
   enrollments: "/admin/enrollments",
   invoices: "/admin/billing/invoices",
   invoiceDetail: "/admin/billing/invoices/:invoiceId",
+  overdueInvoices: "/admin/billing/overdue",
   combos: "/admin/billing/combos",
   comboDetail: "/admin/billing/combos/:comboId",
+  groupRegistrations: "/admin/billing/group-registrations",
   comboDiscountTiers: "/admin/billing/combo-discount-tiers",
+  loyaltyDiscountTiers: "/admin/billing/loyalty-discount-tiers",
   classGradebook: "/admin/academic/classes/:classId/gradebook",
   classProgress: "/admin/academic/classes/:classId/progress",
+  /** Cổng giảng dạy - lớp giáo viên đang đăng nhập được phân công dạy. */
+  myTeachingClasses: "/teaching/classes",
+  /** Cổng học tập - lớp, lịch, điểm, tiến trình của học viên đang đăng nhập. */
+  myLearning: "/learning/classes",
+  /** Cổng học tập - học phí và lịch sử thanh toán của học viên đang đăng nhập. */
+  myInvoices: "/learning/invoices",
+  /** Cổng học tập - điểm danh của học viên đang đăng nhập. */
+  myAttendance: "/learning/attendance",
+  /** Cổng học tập - bài tập/mini-test và mini-task của học viên đang đăng nhập. */
+  myAssessments: "/learning/assessments",
+  /** Trang làm một mini-task (route template). */
+  practiceMiniTask: "/learning/mini-tasks/:miniTaskId",
+  classAttendance: "/admin/attendance/classes/:classId",
+  classAssignments: "/admin/assessment/classes/:classId/assignments",
+  classMiniTasks: "/admin/assessment/classes/:classId/mini-tasks",
   /** Public: phụ huynh quay về từ cổng thanh toán, có thể chưa đăng nhập (spec mục 10). */
   paymentReturn: "/payment/return/:gateway",
   login: "/login",
@@ -85,7 +103,36 @@ export function buildTeacherDetailPath(profileId: string): string {
   return `/admin/teachers/${profileId}`;
 }
 
+/** Query param chọn tab mở sẵn ở trang chi tiết giáo viên, ví dụ `?tab=pay`. */
+export const TEACHER_DETAIL_TAB_PARAM = "tab";
+export const TEACHER_DETAIL_PAY_TAB = "pay";
+
+/** Link tới trang chi tiết giáo viên, mở sẵn tab Lương (từ nhãn "Chưa thiết lập lương" ở danh sách). */
+export function buildTeacherPayPath(profileId: string): string {
+  return `${buildTeacherDetailPath(profileId)}?${TEACHER_DETAIL_TAB_PARAM}=${TEACHER_DETAIL_PAY_TAB}`;
+}
+
 /** Link thật tới trang chi tiết một học viên - APP_ROUTE.studentDetail chỉ là route template. */
 export function buildStudentDetailPath(profileId: string): string {
   return `/admin/students/${profileId}`;
+}
+
+/** Link thật tới bảng điểm danh của một lớp. */
+export function buildClassAttendancePath(classId: string): string {
+  return `/admin/attendance/classes/${classId}`;
+}
+
+/** Link thật tới trang bài tập / mini-test của một lớp. */
+export function buildClassAssignmentsPath(classId: string): string {
+  return `/admin/assessment/classes/${classId}/assignments`;
+}
+
+/** Link thật tới trang mini-task của một lớp. */
+export function buildClassMiniTasksPath(classId: string): string {
+  return `/admin/assessment/classes/${classId}/mini-tasks`;
+}
+
+/** Link thật tới trang làm một mini-task của học viên. */
+export function buildPracticeMiniTaskPath(miniTaskId: string): string {
+  return `/learning/mini-tasks/${miniTaskId}`;
 }
