@@ -1,10 +1,14 @@
+import type { ProfileAccountDialogProps } from "@/entities/account";
 import { Can, RequirePermission } from "@/entities/permission";
 import { ACCOUNTS_DIALOG, useAccountsPageController } from "@/modules/rbac/hooks/use-accounts-page-controller";
+import { ACCOUNT_COMMAND_COPY, type ProfileRoleCode } from "@/modules/rbac/model/account-rules";
+import { AccountsFilterBar } from "@/modules/rbac/ui/accounts-filter-bar";
 import { AccountsTable } from "@/modules/rbac/ui/accounts-table";
-import { AssignGroupDialog } from "@/modules/rbac/ui/assign-group-dialog";
+import { ChangeRoleDialog } from "@/modules/rbac/ui/change-role-dialog";
 import { CreateAccountDialog } from "@/modules/rbac/ui/create-account-dialog";
 import { TransferBranchDialog } from "@/modules/rbac/ui/transfer-branch-dialog";
 import { ACCESS_RULE } from "@/shared/constants/permissions";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorNotice } from "@/shared/ui/error-notice";
 import { GlassButton } from "@/shared/ui/glass-button";
@@ -13,32 +17,28 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Plus, Users } from "lucide-react";
+import type { ComponentType } from "react";
 
-export function AccountsPage() {
-  const {
-    setPage,
-    dialog,
-    selected,
-    accounts,
-    openDialog,
-    closeDialog,
-    createAccountDialogOpen,
-    openCreateAccountDialog,
-    closeCreateAccountDialog,
-    onResendInvite,
-    onRevokeInvite,
-    inviteActionError,
-  } = useAccountsPageController();
+/** Hộp tạo giáo viên / học viên do tầng app truyền vào: module rbac không import thẳng module khác. */
+export type ProfileAccountDialogs = Readonly<Record<ProfileRoleCode, ComponentType<ProfileAccountDialogProps>>>;
+
+export interface AccountsPageProps {
+  readonly profileDialogs?: ProfileAccountDialogs;
+}
+
+export function AccountsPage({ profileDialogs }: AccountsPageProps) {
+  const controller = useAccountsPageController();
+  const { accounts, selected, pendingCommand } = controller;
 
   return (
     <RequirePermission {...ACCESS_RULE.readAccount}>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Tài khoản"
-          description="Danh sách người dùng, nhóm quyền đang thuộc và chi nhánh đang làm việc."
+          description="Người dùng, vai trò, chi nhánh và trạng thái. Tạm đóng mở lại được; đóng là vĩnh viễn và giải phóng email để tạo tài khoản mới."
           actions={
             <Can {...ACCESS_RULE.createAccount}>
-              <GlassButton onClick={openCreateAccountDialog} icon={<Plus size={16} aria-hidden />}>
+              <GlassButton onClick={controller.openCreateAccountDialog} icon={<Plus size={16} aria-hidden />}>
                 Tạo tài khoản
               </GlassButton>
             </Can>
@@ -46,9 +46,17 @@ export function AccountsPage() {
         />
 
         {accounts.isError ? <ErrorNotice error={accounts.error} /> : null}
-        {inviteActionError ? <ErrorNotice error={inviteActionError} /> : null}
 
         <GlassPanel className="flex flex-col gap-4">
+          <AccountsFilterBar
+            queryInput={controller.queryInput}
+            onQueryChange={controller.setQueryInput}
+            roleCode={controller.roleCode}
+            onRoleChange={controller.setRoleCode}
+            roleOptions={controller.roleOptions}
+            status={controller.status}
+            onStatusChange={controller.setStatus}
+          />
           {accounts.isPending ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-16" />
@@ -56,54 +64,96 @@ export function AccountsPage() {
               <Skeleton className="h-16" />
             </div>
           ) : null}
-
-          {accounts.data ? (
-            accounts.data.items.length === 0 ? (
-              <EmptyState
-                icon={<Users size={28} aria-hidden />}
-                title="Chưa có tài khoản nào"
-                description="Tài khoản đầu tiên được tạo bởi quá trình khởi tạo hệ thống."
+          {accounts.data && accounts.data.items.length === 0 ? (
+            <EmptyState
+              icon={<Users size={28} aria-hidden />}
+              title="Không có tài khoản phù hợp"
+              description="Thử bỏ bớt bộ lọc hoặc đổi từ khoá tìm kiếm."
+            />
+          ) : null}
+          {accounts.data && accounts.data.items.length > 0 ? (
+            <>
+              <AccountsTable
+                rows={accounts.data.items}
+                currentAccountId={controller.currentAccountId}
+                canManageOrganization={controller.canManageOrganization}
+                onOpenDialog={controller.openDialog}
+                onCommand={controller.requestCommand}
               />
-            ) : (
-              <>
-                <AccountsTable
-                  rows={accounts.data.items}
-                  onAssignGroup={(account) => openDialog(ACCOUNTS_DIALOG.assignGroup, account)}
-                  onTransferBranch={(account) => openDialog(ACCOUNTS_DIALOG.transferBranch, account)}
-                  onResendInvite={onResendInvite}
-                  onRevokeInvite={onRevokeInvite}
-                />
-                <Pagination
-                  page={accounts.data.page}
-                  totalPages={accounts.data.totalPages}
-                  totalItems={accounts.data.totalItems}
-                  onPageChange={setPage}
-                />
-              </>
-            )
+              <Pagination
+                page={accounts.data.page}
+                totalPages={accounts.data.totalPages}
+                totalItems={accounts.data.totalItems}
+                onPageChange={controller.setPage}
+              />
+            </>
           ) : null}
         </GlassPanel>
 
-        <CreateAccountDialog open={createAccountDialogOpen} onClose={closeCreateAccountDialog} />
+        {/* Chỉ gắn khi có quyền: hộp tự tải danh mục vai trò, người không có quyền sẽ nhận 403 vô ích. */}
+        <Can {...ACCESS_RULE.createAccount}>
+          <CreateAccountDialog
+            open={controller.createAccountDialogOpen}
+            onClose={controller.closeCreateAccountDialog}
+            onPickProfileRole={profileDialogs === undefined ? undefined : controller.pickProfileRole}
+          />
+        </Can>
+        {controller.profileDialog === null || profileDialogs === undefined ? null : (
+          <ProfileDialog
+            dialogs={profileDialogs}
+            roleCode={controller.profileDialog.roleCode}
+            initial={controller.profileDialog.draft}
+            onClose={controller.closeProfileDialog}
+          />
+        )}
 
         {/* Hộp thoại được dựng lại theo từng tài khoản (key), để form bên trong không giữ lựa chọn cũ. */}
         {selected === null ? null : (
           <>
-            <AssignGroupDialog
-              key={`assign-${selected.id}`}
-              account={selected}
-              open={dialog === ACCOUNTS_DIALOG.assignGroup}
-              onClose={closeDialog}
-            />
             <TransferBranchDialog
               key={`branch-${selected.id}`}
               account={selected}
-              open={dialog === ACCOUNTS_DIALOG.transferBranch}
-              onClose={closeDialog}
+              open={controller.dialog === ACCOUNTS_DIALOG.transferBranch}
+              onClose={controller.closeDialog}
+            />
+            <ChangeRoleDialog
+              key={`role-${selected.id}`}
+              account={selected}
+              open={controller.dialog === ACCOUNTS_DIALOG.changeRole}
+              onClose={controller.closeDialog}
             />
           </>
+        )}
+
+        {pendingCommand === null ? null : (
+          <ConfirmDialog
+            open
+            title={`${ACCOUNT_COMMAND_COPY[pendingCommand.command].title}: ${pendingCommand.account.fullName}`}
+            description={ACCOUNT_COMMAND_COPY[pendingCommand.command].description}
+            confirmLabel={ACCOUNT_COMMAND_COPY[pendingCommand.command].confirmLabel}
+            tone={ACCOUNT_COMMAND_COPY[pendingCommand.command].tone}
+            isPending={controller.isCommandPending}
+            error={controller.commandError}
+            onConfirm={controller.confirmCommand}
+            onClose={controller.closeCommand}
+          />
         )}
       </div>
     </RequirePermission>
   );
+}
+
+function ProfileDialog({
+  dialogs,
+  roleCode,
+  initial,
+  onClose,
+}: {
+  readonly dialogs: ProfileAccountDialogs;
+  readonly roleCode: ProfileRoleCode;
+  readonly initial: ProfileAccountDialogProps["initial"];
+  readonly onClose: () => void;
+}) {
+  const Dialog = dialogs[roleCode];
+  return <Dialog open initial={initial} onClose={onClose} />;
 }

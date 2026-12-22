@@ -17,6 +17,20 @@ class BillingRulesTest {
         assertThat(BillingRules.money(new BigDecimal("1000000")).scale()).isZero();
     }
 
+    /** 12 tháng theo lịch Việt Nam: 06/12/2026 00:30 giờ VN lùi về đúng 06/12/2025 00:30 giờ VN. */
+    @Test
+    void loyaltyWindowStartsTwelveCalendarMonthsAgoInTheCenterZone() {
+        var now = java.time.Instant.parse("2026-12-05T17:30:00Z");
+
+        assertThat(BillingRules.loyaltyWindowStart(now)).isEqualTo(java.time.Instant.parse("2025-12-05T17:30:00Z"));
+    }
+
+    @Test
+    void discountedTotalTakesFivePercentOffFifteenMillion() {
+        assertThat(BillingRules.discountedTotal(new BigDecimal("15000000"), new BigDecimal("5")))
+                .isEqualByComparingTo("14250000");
+    }
+
     @Test
     void remainingIsAmountMinusAmountPaid() {
         assertThat(BillingRules.remaining(new BigDecimal("6000000"), new BigDecimal("2000000")))

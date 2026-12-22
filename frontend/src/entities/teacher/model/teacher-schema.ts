@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** `payConfigured` chỉ cho biết đã thiết lập lương hay chưa, mức lương đi qua API riêng cần quyền lương. */
 export const teacherProfileSummarySchema = z.object({
   id: z.string().uuid(),
   accountId: z.string().uuid(),
@@ -9,20 +10,60 @@ export const teacherProfileSummarySchema = z.object({
   phone: z.string().nullable(),
   bio: z.string().nullable(),
   active: z.boolean(),
+  payConfigured: z.boolean(),
+  /** Chi nhánh chủ quản: giáo viên chỉ dạy lớp thuộc chi nhánh này. */
+  homeBranchId: z.string().uuid().nullable(),
+  homeBranchName: z.string().nullable(),
+  /** Ngày làm việc cuối, chỉ có khi đã cho nghỉ. */
+  lastWorkDate: z.string().nullable(),
 });
 
 export type TeacherProfileSummary = z.infer<typeof teacherProfileSummarySchema>;
 
-export interface CreateTeacherProfilePayload {
-  readonly accountId: string;
+/** Một lần chuyển chi nhánh chủ quản. `fromBranchName` null khi trước đó chưa thuộc chi nhánh nào. */
+export const teacherBranchChangeSchema = z.object({
+  fromBranchName: z.string().nullable(),
+  toBranchName: z.string().nullable(),
+  changedAt: z.string(),
+});
+
+export type TeacherBranchChange = z.infer<typeof teacherBranchChangeSchema>;
+
+/** Điều khoản lương: mọi giáo viên hưởng lương tháng. `monthlySalary` null = chưa thiết lập. */
+export const teacherPaySchema = z.object({
+  profileId: z.string().uuid(),
+  monthlySalary: z.number().nullable(),
+  workStartDate: z.string().nullable(),
+  probationEndDate: z.string().nullable(),
+  dependentCount: z.number().int(),
+});
+
+export type TeacherPay = z.infer<typeof teacherPaySchema>;
+
+export interface TeacherPayTermsPayload {
+  readonly monthlySalary: number;
+  readonly workStartDate: string;
+  readonly probationEndDate: string | null;
+  readonly dependentCount: number;
+}
+
+/** Tạo giáo viên MỘT bước: tài khoản đăng nhập (email mời + mật khẩu tạm), hồ sơ và điều khoản lương cùng lúc. */
+export interface CreateTeacherPayload {
+  readonly email: string;
+  readonly fullName: string;
+  readonly homeBranchId: string;
   readonly subjects: readonly string[];
   readonly phone: string | null;
   readonly bio: string | null;
+  readonly payTerms: TeacherPayTermsPayload;
 }
 
 export interface UpdateTeacherProfilePayload {
   readonly subjects: readonly string[];
   readonly phone: string | null;
   readonly bio: string | null;
-  readonly active: boolean;
+}
+
+export interface LeaveTeacherPayload {
+  readonly lastWorkDate: string;
 }

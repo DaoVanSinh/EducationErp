@@ -1,4 +1,5 @@
 import { Can, RequirePermission } from "@/entities/permission";
+import { studentDisplayName } from "@/entities/student";
 import { useCombosPageController } from "@/modules/billing/hooks/use-combos-page-controller";
 import { CombosTable } from "@/modules/billing/ui/combos-table";
 import { CreateComboDialog } from "@/modules/billing/ui/create-combo-dialog";
@@ -21,7 +22,7 @@ export function CombosPage() {
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Combo khoá học"
-          description="Gộp các khoá đang học của một học viên để giảm giá theo số khoá. Combo thu tối đa 3 đợt, một hạn đóng chung."
+          description="Gộp các khoá đang học của một học viên để giảm giá theo số khoá. Hoá đơn của combo thu đủ một lần, hạn là ngày thứ 7 từ lớp khai giảng sớm nhất."
           actions={
             <Can {...ACCESS_RULE.createInvoice}>
               <GlassButton onClick={controller.openCreateDialog} icon={<Plus size={16} aria-hidden />}>
@@ -43,7 +44,7 @@ export function CombosPage() {
               <option value="">Mọi học viên</option>
               {(controller.students.data?.items ?? []).map((student) => (
                 <option key={student.id} value={student.id}>
-                  {student.fullName ?? student.email ?? student.id}
+                  {studentDisplayName(student)}
                 </option>
               ))}
             </GlassSelect>

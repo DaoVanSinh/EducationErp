@@ -1,6 +1,6 @@
 import {
   studentProfileSummarySchema,
-  type CreateStudentProfilePayload,
+  type CreateStudentPayload,
   type UpdateStudentProfilePayload,
 } from "@/entities/student/model/student-schema";
 import { apiClient } from "@/shared/api/api-client";
@@ -12,9 +12,9 @@ const studentProfilePageSchema = pageResponseSchema(studentProfileSummarySchema)
 const createdStudentProfileIdSchema = z.string().uuid();
 
 export const studentApi = {
-  async listProfiles(page: number, size: number) {
+  async listProfiles(page: number, size: number, branchId?: string, query?: string) {
     return studentProfilePageSchema.parse(
-      await apiClient.get<unknown>(API_ROUTE.students.profiles, { page, size }),
+      await apiClient.get<unknown>(API_ROUTE.students.profiles, { page, size, branchId, query }),
     );
   },
 
@@ -24,7 +24,7 @@ export const studentApi = {
     );
   },
 
-  async createProfile(payload: CreateStudentProfilePayload): Promise<string> {
+  async createProfile(payload: CreateStudentPayload): Promise<string> {
     return createdStudentProfileIdSchema.parse(
       await apiClient.post<unknown>(API_ROUTE.students.profiles, payload),
     );

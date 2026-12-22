@@ -12,6 +12,7 @@ import com.eduerp.modules.courses.CoursesConstants;
 import com.eduerp.modules.courses.dto.CreateClassRequest;
 import com.eduerp.modules.courses.dto.UpdateClassRequest;
 import com.eduerp.modules.courses.dto.WeeklyScheduleSlot;
+import com.eduerp.modules.courses.internal.model.ClassFixtures;
 import com.eduerp.modules.courses.internal.model.Course;
 import com.eduerp.modules.courses.internal.repository.ClassRepository;
 import com.eduerp.modules.courses.internal.repository.CourseRepository;
@@ -25,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.redis.testcontainers.RedisContainer;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -49,6 +51,7 @@ import org.testcontainers.utility.DockerImageName;
 class ClassAdminControllerIT {
 
     private static final String PASSWORD = "Password123!";
+    private static final LocalDate TODAY = LocalDate.now(java.time.ZoneId.of(CoursesConstants.Schedules.CENTER_ZONE_ID));
 
     @Container
     @ServiceConnection
@@ -83,6 +86,12 @@ class ClassAdminControllerIT {
     EntityManagerFactory entityManagerFactory;
 
     @Autowired
+    com.eduerp.modules.teachers.internal.repository.TeacherProfileRepository teacherProfiles;
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired
     PasswordEncoder passwordEncoder;
 
     private Cookie signIn(String email, String roleCode) throws Exception {
@@ -98,15 +107,29 @@ class ClassAdminControllerIT {
         return result.getResponse().getCookie(IdentityConstants.Cookies.ACCESS_TOKEN);
     }
 
+    /** Người được phân công dạy phải có role TEACHER (TeacherAssignmentGuard). */
+    private Account saveTeacher(String email, String fullName) {
+        var teacher = accounts.save(new Account(email, passwordEncoder.encode(PASSWORD), fullName, null));
+        access.assignRole(teacher.getId(), AccessConstants.RoleCodes.TEACHER);
+        return teacher;
+    }
+
+    /** Giáo viên phân công được: cùng chi nhánh với lớp và đã có lương. */
+    private Account saveTeacherAt(String email, String fullName, UUID branchId) {
+        var teacher = accounts.save(new Account(email, passwordEncoder.encode(PASSWORD), fullName, branchId));
+        access.assignRole(teacher.getId(), AccessConstants.RoleCodes.TEACHER);
+        com.eduerp.modules.teachers.TeacherFixtures.makeAssignable(teacherProfiles, jdbc, teacher.getId());
+        return teacher;
+    }
+
     @Test
     void createsAClassWithScheduleThenListsIt() throws Exception {
         var admin = signIn("class-admin@eduerp.local", AccessConstants.RoleCodes.ADMIN);
         var course = courses.save(new Course("TA-GT", "Tiếng Anh giao tiếp", null, null, null));
         var branch = branches.save(new Branch("CG01", "Chi nhánh Cầu Giấy", null));
-        var teacher = accounts.save(new Account("teacher-1@eduerp.local",
-                passwordEncoder.encode(PASSWORD), "Cô Lan", null));
+        var teacher = saveTeacherAt("teacher-1@eduerp.local", "Cô Lan", branch.getId());
 
-        var request = new CreateClassRequest(course.getId(), "TA-GT-K15", branch.getId(), teacher.getId(), 20,
+        var request = new CreateClassRequest(course.getId(), "TA-GT-K15", branch.getId(), teacher.getId(), 20, 1, TODAY, null,
                 List.of(new WeeklyScheduleSlot(CoursesConstants.DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(20, 0))));
         var createResult = mockMvc.perform(post("/api/courses/classes")
                         .cookie(admin).with(csrf())
@@ -134,9 +157,9 @@ class ClassAdminControllerIT {
                 passwordEncoder.encode(PASSWORD), "Thầy A", null));
         var teacherB = accounts.save(new Account("teacher-flt-b@eduerp.local",
                 passwordEncoder.encode(PASSWORD), "Thầy B", null));
-        classes.save(new com.eduerp.modules.courses.internal.model.Class(course, "TA-FLT-A",
+        classes.save(ClassFixtures.inProgress(course, "TA-FLT-A",
                 branch.getId(), teacherA.getId(), 20));
-        classes.save(new com.eduerp.modules.courses.internal.model.Class(course, "TA-FLT-B",
+        classes.save(ClassFixtures.inProgress(course, "TA-FLT-B",
                 branch.getId(), teacherB.getId(), 20));
 
         var result = mockMvc.perform(get("/api/courses/classes?teacherId=" + teacherA.getId()).cookie(admin))
@@ -154,7 +177,7 @@ class ClassAdminControllerIT {
         var branch = branches.save(new Branch("CG02", "Chi nhánh 2", null));
 
         var request = new CreateClassRequest(course.getId(), "TA-GT2-K1", branch.getId(), UUID.randomUUID(),
-                20, List.of());
+                20, 1, TODAY, null, List.of());
         var result = mockMvc.perform(post("/api/courses/classes")
                         .cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -162,6 +185,52 @@ class ClassAdminControllerIT {
                 .andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    }
+
+    /** Giao lớp cho một tài khoản tồn tại nhưng KHÔNG phải giáo viên (vd học viên) phải bị chặn. */
+    @Test
+    void rejectsAssigningAClassToAnAccountThatIsNotATeacher() throws Exception {
+        var admin = signIn("class-non-teacher-admin@eduerp.local", AccessConstants.RoleCodes.ADMIN);
+        var course = courses.save(new Course("TA-NT", "Tiếng Anh NT", null, null, null));
+        var branch = branches.save(new Branch("CG-NT", "Chi nhánh NT", null));
+        var student = accounts.save(new Account("class-student-as-teacher@eduerp.local",
+                passwordEncoder.encode(PASSWORD), "Học viên A", null));
+        access.assignRole(student.getId(), AccessConstants.RoleCodes.STUDENT);
+
+        var request = new CreateClassRequest(course.getId(), "TA-NT-K1", branch.getId(), student.getId(),
+                20, 1, TODAY, null, List.of());
+        var result = mockMvc.perform(post("/api/courses/classes")
+                        .cookie(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(classes.findByCode("TA-NT-K1")).isEmpty();
+    }
+
+    /** Cổng giảng dạy: giáo viên chỉ thấy lớp của chính mình, học viên bị chặn. */
+    @Test
+    void teacherSeesOnlyOwnClassesThroughTheTeachingPortal() throws Exception {
+        var teacherCookie = signIn("class-portal-teacher@eduerp.local", AccessConstants.RoleCodes.TEACHER);
+        var me = accounts.findByTypedEmail("class-portal-teacher@eduerp.local").orElseThrow();
+        var other = saveTeacher("class-portal-other@eduerp.local", "Thầy Khác");
+        var course = courses.save(new Course("TA-PT", "Tiếng Anh PT", null, null, null));
+        var branch = branches.save(new Branch("CG-PT", "Chi nhánh PT", null));
+        classes.save(ClassFixtures.inProgress(course, "TA-PT-MINE",
+                branch.getId(), me.getId(), 20));
+        classes.save(ClassFixtures.inProgress(course, "TA-PT-OTHER",
+                branch.getId(), other.getId(), 20));
+
+        var result = mockMvc.perform(get("/api/courses/me/classes").cookie(teacherCookie)).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        var items = objectMapper.readTree(result.getResponse().getContentAsString()).get("items");
+        assertThat(items.findValuesAsText("code")).containsExactly("TA-PT-MINE");
+
+        var studentCookie = signIn("class-portal-student@eduerp.local", AccessConstants.RoleCodes.STUDENT);
+        var forbidden = mockMvc.perform(get("/api/courses/me/classes").cookie(studentCookie)).andReturn();
+        assertThat(forbidden.getResponse().getStatus()).isEqualTo(403);
     }
 
     @Test
@@ -172,7 +241,7 @@ class ClassAdminControllerIT {
                 passwordEncoder.encode(PASSWORD), "Cô Mai", null));
 
         var request = new CreateClassRequest(course.getId(), "TA-GT4-K1", UUID.randomUUID(), teacher.getId(),
-                20, List.of());
+                20, 1, TODAY, null, List.of());
         var result = mockMvc.perform(post("/api/courses/classes")
                         .cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -208,11 +277,10 @@ class ClassAdminControllerIT {
         var admin = signIn("class-empty-schedule@eduerp.local", AccessConstants.RoleCodes.ADMIN);
         var course = courses.save(new Course("TA-GT5", "Tiếng Anh giao tiếp 5", null, null, null));
         var branch = branches.save(new Branch("CG05", "Chi nhánh 5", null));
-        var teacher = accounts.save(new Account("teacher-6@eduerp.local",
-                passwordEncoder.encode(PASSWORD), "Thầy Đức", null));
+        var teacher = saveTeacherAt("teacher-6@eduerp.local", "Thầy Đức", branch.getId());
 
         var request = new CreateClassRequest(course.getId(), "TA-GT5-K1", branch.getId(), teacher.getId(),
-                20, List.of());
+                20, 1, TODAY, null, List.of());
         var result = mockMvc.perform(post("/api/courses/classes")
                         .cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -234,16 +302,16 @@ class ClassAdminControllerIT {
         var branch = branches.save(new Branch("CG03", "Chi nhánh 3", null));
         var teacher1 = accounts.save(new Account("teacher-2@eduerp.local",
                 passwordEncoder.encode(PASSWORD), "Thầy Nam", null));
-        var teacher2 = accounts.save(new Account("teacher-3@eduerp.local",
-                passwordEncoder.encode(PASSWORD), "Cô Hoa", null));
-        var seedClass = new com.eduerp.modules.courses.internal.model.Class(course, "TA-GT3-K1",
+        var teacher2 = saveTeacherAt("teacher-3@eduerp.local", "Cô Hoa", branch.getId());
+        var seedClass = ClassFixtures.enrolling(course, "TA-GT3-K1",
                 branch.getId(), teacher1.getId(), 15);
         seedClass.addSchedule(CoursesConstants.DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(20, 0));
         seedClass.addSchedule(CoursesConstants.DayOfWeek.WED, LocalTime.of(18, 0), LocalTime.of(20, 0));
         var classId = classes.save(seedClass).getId();
 
-        var updateRequest = new UpdateClassRequest(teacher2.getId(), 25, true,
-                List.of(new WeeklyScheduleSlot(CoursesConstants.DayOfWeek.TUE, LocalTime.of(19, 0), LocalTime.of(21, 0))));
+        var updateRequest = new UpdateClassRequest(teacher2.getId(), 25, 1, seedClass.getStartDate(), null,
+                List.of(new WeeklyScheduleSlot(CoursesConstants.DayOfWeek.TUE, LocalTime.of(19, 0), LocalTime.of(21, 0))),
+                null);
         var result = mockMvc.perform(patch("/api/courses/classes/" + classId)
                         .cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -282,7 +350,7 @@ class ClassAdminControllerIT {
                         .cookie(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new UpdateClassRequest(teacher.getId(), 10, true, List.of()))))
+                                new UpdateClassRequest(teacher.getId(), 10, 1, TODAY, null, List.of(), null))))
                 .andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(404);
@@ -295,14 +363,15 @@ class ClassAdminControllerIT {
      * <p>Dùng {@code getQueryExecutionCount()} (số lượt thực thi JPQL/Criteria qua tầng ORM), KHÔNG
      * dùng {@code getPrepareStatementCount()} (tổng số câu SQL JDBC thô): đã xác nhận bằng cách bật
      * {@code logging.level.org.hibernate.SQL=DEBUG} và soi log rằng trong 9 câu SQL thô của 1 request
-     * GET đã đăng nhập, 5 câu đầu (account theo id, account_roles join roles, account_groups join
-     * user_groups, role_permission_groups join permission_groups, permission_group_items join
+     * GET đã đăng nhập, các câu đầu (account theo id, account_roles join roles,
+     * role_permission_groups join permission_groups, permission_group_items join
      * permissions) là chi phí cố định của pipeline xác thực/phân quyền Spring Security cho MỌI request
      * có đăng nhập - không liên quan gì đến số lớp hay logic của ListClasses. Chỉ 4 câu còn lại mới
      * đúng là phần ListClasses tự kiểm soát: 1 câu trang (classes JOIN courses qua entity graph), 1
      * batch tên chi nhánh, 1 batch tên giáo viên, 1 batch lịch học - đúng bằng
      * {@code getQueryExecutionCount()} đo được. 3 lớp thuộc 3 khóa học/chi nhánh/giáo viên KHÁC NHAU mà
-     * vẫn giữ nguyên ở 4 câu (không tăng theo số lớp) mới là bằng chứng N+1 đã hết; ngưỡng ≤ 4 phản ánh
+     * vẫn giữ nguyên ở 4 câu (không tăng theo số lớp) mới là bằng chứng N+1 đã hết. Từ V31 có thêm đúng 1 câu
+     * đếm sĩ số đang học của CẢ trang (GROUP BY class_id, qua ClassRosterPort) - ngưỡng ≤ 5 phản ánh
      * đúng con số sàn này, không giòn trước các câu phụ của tầng xác thực (vốn không do module này sinh
      * ra và không nên tính vào chuẩn N+1 của ListClasses).
      */
@@ -314,7 +383,7 @@ class ClassAdminControllerIT {
             var branch = branches.save(new Branch("NPO-B" + i, "Chi nhánh N+1 " + i, null));
             var teacher = accounts.save(new Account("npo-teacher-" + i + "@eduerp.local",
                     passwordEncoder.encode(PASSWORD), "Giáo viên N+1 " + i, null));
-            var cls = new com.eduerp.modules.courses.internal.model.Class(course, "NPO-K" + i,
+            var cls = ClassFixtures.inProgress(course, "NPO-K" + i,
                     branch.getId(), teacher.getId(), 20);
             cls.addSchedule(CoursesConstants.DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(20, 0));
             classes.save(cls);
@@ -328,7 +397,7 @@ class ClassAdminControllerIT {
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         assertThat(statistics.getQueryExecutionCount())
                 .as("số lượt truy vấn ORM riêng của ListClasses khi liệt kê 3 lớp ở 3 khóa học khác nhau")
-                .isLessThanOrEqualTo(4);
+                .isLessThanOrEqualTo(5);
     }
 
     @Test
@@ -340,7 +409,7 @@ class ClassAdminControllerIT {
                 passwordEncoder.encode(PASSWORD), "Thầy Dũng", null));
 
         var request = new CreateClassRequest(course.getId(), "TA-GT7-K1", branch.getId(), teacherAccount.getId(),
-                20, List.of(new WeeklyScheduleSlot(CoursesConstants.DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(20, 0))));
+                20, 1, TODAY, null, List.of(new WeeklyScheduleSlot(CoursesConstants.DayOfWeek.MON, LocalTime.of(18, 0), LocalTime.of(20, 0))));
         var result = mockMvc.perform(post("/api/courses/classes")
                         .cookie(teacher).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

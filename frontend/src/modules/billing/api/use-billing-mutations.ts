@@ -1,9 +1,12 @@
+import { accountApi, accountKeys } from "@/entities/account";
 import {
   billingApi,
   billingKeys,
   type CreateComboInvoicePayload,
   type CreateComboPayload,
+  type CreateGroupRegistrationPayload,
   type CreateInvoicePayload,
+  type ExtendInvoiceDuePayload,
   type InitiateOnlinePaymentPayload,
   type RecordManualPaymentPayload,
 } from "@/entities/billing";
@@ -14,6 +17,22 @@ function useInvoicesInvalidation(): () => Promise<void> {
   return async () => {
     await queryClient.invalidateQueries({ queryKey: billingKeys.all });
   };
+}
+
+export function useCreateGroupRegistration() {
+  const invalidate = useInvoicesInvalidation();
+  return useMutation({
+    mutationFn: (payload: CreateGroupRegistrationPayload) => billingApi.createGroupRegistration(payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelGroupRegistration() {
+  const invalidate = useInvoicesInvalidation();
+  return useMutation({
+    mutationFn: (groupId: string) => billingApi.cancelGroupRegistration(groupId),
+    onSuccess: invalidate,
+  });
 }
 
 export function useCreateInvoice() {
@@ -38,6 +57,25 @@ export function useRecordManualPayment(invoiceId: string) {
   return useMutation({
     mutationFn: (payload: RecordManualPaymentPayload) => billingApi.recordManualPayment(invoiceId, payload),
     onSuccess: invalidate,
+  });
+}
+
+export function useExtendInvoiceDue(invoiceId: string) {
+  const invalidate = useInvoicesInvalidation();
+  return useMutation({
+    mutationFn: (payload: ExtendInvoiceDuePayload) => billingApi.extendInvoiceDue(invoiceId, payload),
+    onSuccess: invalidate,
+  });
+}
+
+/** Từ danh sách quá hạn: tạm đóng tài khoản học viên. Không rút lớp tự động, mở lại được khi đã đóng tiền. */
+export function useSuspendStudentAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: string) => accountApi.disable(accountId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: accountKeys.all });
+    },
   });
 }
 

@@ -1,25 +1,29 @@
 package com.eduerp.modules.billing.usecase;
 
+import com.eduerp.modules.access.AccessConstants;
+import com.eduerp.modules.billing.internal.access.BillingBranchGuard;
 import com.eduerp.modules.billing.BillingConstants;
 import com.eduerp.modules.billing.BillingEvents;
 import com.eduerp.modules.billing.ComboDiscountTierNotConfiguredException;
 import com.eduerp.modules.billing.CourseNotFoundException;
 import com.eduerp.modules.billing.CourseTuitionNotConfiguredException;
+import com.eduerp.modules.billing.EnrollmentAlreadyDiscountedException;
 import com.eduerp.modules.billing.EnrollmentAlreadyInComboException;
 import com.eduerp.modules.billing.EnrollmentNotActiveForBillingException;
 import com.eduerp.modules.billing.EnrollmentNotFoundException;
 import com.eduerp.modules.billing.MinimumComboSizeException;
 import com.eduerp.modules.billing.StudentMismatchInComboException;
-import com.eduerp.modules.billing.dto.ComboEnrollmentResponse;
 import com.eduerp.modules.billing.dto.ComboResponse;
 import com.eduerp.modules.billing.dto.CreateComboRequest;
+import com.eduerp.modules.billing.internal.TuitionInvoiceIssuer;
 import com.eduerp.modules.billing.internal.model.Combo;
-import com.eduerp.modules.billing.internal.model.ComboEnrollment;
+import com.eduerp.modules.billing.internal.pricing.EnrollmentDiscounts;
 import com.eduerp.modules.billing.internal.repository.ComboDiscountTierRepository;
 import com.eduerp.modules.billing.internal.repository.ComboRepository;
 import com.eduerp.modules.courses.CoursesManagement;
 import com.eduerp.modules.enrollment.EnrollmentConstants;
 import com.eduerp.modules.enrollment.EnrollmentManagement;
+import com.eduerp.modules.students.StudentsManagement;
 import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,7 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
  * cách {@code CreateInvoice} làm, không cần thêm một quyền ghi xuyên module nào (spec mục 3).
  *
  * <p>Thứ tự kiểm tra: số lượng → ghi danh tồn tại/ACTIVE → cùng học viên và cùng chi nhánh → học phí
- * từng khoá → bậc giảm giá → lưu. Dừng ở bước đầu tiên sai, không gom lỗi.
+ * từng khoá → bậc giảm giá → lưu. Dừng ở bước đầu tiên sai, không gom lỗi. Hoá đơn lẻ chưa thu của các ghi danh bị huỷ
+ * và thay bằng một hoá đơn combo đã giảm, hạn là ngày thứ 7 từ lớp khai giảng sớm nhất.
  */
 @Service
 public class CreateCombo {
@@ -48,9 +53,19 @@ public class CreateCombo {
     private final CoursesManagement coursesManagement;
     private final ApplicationEventPublisher events;
 
+    private final BillingBranchGuard branchGuard;
+    private final EnrollmentDiscounts discounts;
+    private final StudentsManagement students;
+    private final TuitionInvoiceIssuer issuer;
+
     CreateCombo(ComboRepository combos, ComboDiscountTierRepository tiers,
             EnrollmentManagement enrollmentManagement, CoursesManagement coursesManagement,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, BillingBranchGuard branchGuard, EnrollmentDiscounts discounts,
+            StudentsManagement students, TuitionInvoiceIssuer issuer) {
+        this.students = students;
+        this.issuer = issuer;
+        this.branchGuard = branchGuard;
+        this.discounts = discounts;
         this.combos = combos;
         this.tiers = tiers;
         this.enrollmentManagement = enrollmentManagement;
@@ -71,7 +86,12 @@ public class CreateCombo {
         // branchId lấy từ ghi danh ĐẦU TIÊN, không phải actorBranchId: kế toán cấp tổ chức tạo được
         // combo cho bất kỳ chi nhánh nào - mirror cách CreateInvoice lấy branchId từ enrollment.
         var comboBranchId = members.get(0).branchId();
+        branchGuard.require(actorAccountId, AccessConstants.Actions.CREATE, comboBranchId);
         members.forEach(member -> requireSameStudentAndBranch(member, request.studentProfileId(), comboBranchId));
+        // Combo và đăng ký nhóm loại trừ nhau: ghi danh đã được giảm theo nhóm thì không giảm thêm theo combo.
+        if (enrollmentIds.stream().anyMatch(id -> discounts.groupTuitionOf(id).isPresent())) {
+            throw new EnrollmentAlreadyDiscountedException(enrollmentIds);
+        }
 
         var priced = members.stream().map(this::price).toList();
         var totalOriginalAmount = priced.stream().map(PricedEnrollment::tuitionFee)
@@ -81,12 +101,16 @@ public class CreateCombo {
                 .orElseThrow(() -> new ComboDiscountTierNotConfiguredException(priced.size()));
 
         var combo = new Combo(request.studentProfileId(), comboBranchId, totalOriginalAmount,
-                tier.getDiscountPercent(), request.dueDate(), actorAccountId);
+                tier.getDiscountPercent(), issuer.earliestDueDateOf(members.stream()
+                        .map(EnrollmentManagement.EnrollmentSummaryResponse::classId).toList()), actorAccountId);
         priced.forEach(item -> combo.addEnrollment(item.enrollmentId(), item.courseId(), item.tuitionFee()));
 
+        enrollmentIds.forEach(id -> issuer.cancelUnpaidOf(id, actorAccountId, actorBranchId));
         var saved = save(combo, enrollmentIds);
         events.publishEvent(new BillingEvents.ComboCreated(saved.getId(), actorAccountId, actorBranchId));
-        return toResponse(saved);
+        issuer.issueForCombo(saved, actorAccountId, actorBranchId);
+        var studentName = students.displayNamesOf(List.of(request.studentProfileId())).get(request.studentProfileId());
+        return toResponse(saved, studentName);
     }
 
     private EnrollmentManagement.EnrollmentSummaryResponse loadActiveEnrollment(UUID enrollmentId) {
@@ -137,21 +161,11 @@ public class CreateCombo {
     }
 
     /** Dùng lại ở {@code ListCombos}/{@code GetComboDetail} - một chỗ map duy nhất cho Combo
-     * (mirror {@code CreateInvoice.toResponse}). */
-    static ComboResponse toResponse(Combo combo) {
-        return new ComboResponse(combo.getId(), combo.getStudentProfileId(), combo.getBranchId(),
+     * (mirror {@code CreateInvoice.toResponse}). Tên do nơi gọi truyền vào: danh sách tra tên theo lô
+     * một lần cho cả trang, nên method map này không được tự gọi sang module students (tránh N+1). */
+    static ComboResponse toResponse(Combo combo, String studentName) {
+        return new ComboResponse(combo.getId(), combo.getStudentProfileId(), studentName, combo.getBranchId(),
                 combo.getTotalOriginalAmount(), combo.getDiscountPercent(), combo.getTotalDiscountedAmount(),
                 combo.getDueDate(), combo.getCreatedAt(), combo.getEnrollments().size());
-    }
-
-    /**
-     * Tên khác {@code toResponse} một cách cố ý: hai static method cùng tên, một nhận {@code Combo}
-     * một nhận {@code ComboEnrollment}, sẽ biến mọi method reference {@code CreateCombo::toResponse}
-     * thành một bài toán suy luận overload - đặt tên riêng thì người đọc và trình biên dịch đều khỏi
-     * phải đoán.
-     */
-    static ComboEnrollmentResponse toEnrollmentResponse(ComboEnrollment member) {
-        return new ComboEnrollmentResponse(member.getId(), member.getEnrollmentId(), member.getCourseId(),
-                member.getOriginalTuitionFee());
     }
 }

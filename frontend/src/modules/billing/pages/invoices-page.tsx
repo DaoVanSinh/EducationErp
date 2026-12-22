@@ -1,4 +1,5 @@
 import { INVOICE_STATUS, INVOICE_STATUS_LABEL } from "@/entities/billing";
+import { enrollmentFullLabel } from "@/entities/enrollment";
 import { Can, RequirePermission } from "@/entities/permission";
 import { useInvoicesPageController } from "@/modules/billing/hooks/use-invoices-page-controller";
 import { CreateInvoiceDialog } from "@/modules/billing/ui/create-invoice-dialog";
@@ -24,11 +25,11 @@ export function InvoicesPage() {
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Hoá đơn học phí"
-          description="Mỗi ghi danh thu tối đa 3 đợt, tổng các đợt không vượt học phí khoá học."
+          description="Mỗi ghi danh một hoá đơn, tự lập khi ghi danh, thu đủ một lần, hạn là ngày thứ 7 từ ngày khai giảng."
           actions={
             <Can {...ACCESS_RULE.createInvoice}>
               <GlassButton onClick={controller.openCreateDialog} icon={<Plus size={16} aria-hidden />}>
-                Tạo đợt thu
+                Lập lại hoá đơn
               </GlassButton>
             </Can>
           }
@@ -46,7 +47,7 @@ export function InvoicesPage() {
               <option value="">Mọi ghi danh</option>
               {(controller.enrollments.data?.items ?? []).map((enrollment) => (
                 <option key={enrollment.id} value={enrollment.id}>
-                  {enrollment.id.slice(0, 8)} — HV {enrollment.studentProfileId.slice(0, 8)}
+                  {enrollmentFullLabel(enrollment)}
                 </option>
               ))}
             </GlassSelect>
@@ -95,7 +96,7 @@ function InvoicesListSection({
       <EmptyState
         icon={<Receipt size={28} aria-hidden />}
         title="Chưa có hoá đơn nào"
-        description="Tạo đợt thu đầu tiên cho một ghi danh đang học."
+        description="Hoá đơn được lập tự động khi ghi danh vào lớp."
       />
     );
   }

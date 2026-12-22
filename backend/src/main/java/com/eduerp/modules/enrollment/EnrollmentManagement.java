@@ -1,8 +1,10 @@
 package com.eduerp.modules.enrollment;
 
+import com.eduerp.modules.enrollment.internal.ScheduleConflictChecker;
 import com.eduerp.modules.enrollment.internal.repository.EnrollmentRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
@@ -20,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class EnrollmentManagement {
 
     public record EnrollmentSummaryResponse(UUID enrollmentId, UUID studentProfileId, UUID courseId, UUID branchId,
-            EnrollmentConstants.EnrollmentStatus status) {
+            EnrollmentConstants.EnrollmentStatus status, UUID classId) {
     }
 
     /**
@@ -44,16 +46,27 @@ public class EnrollmentManagement {
     }
 
     private final EnrollmentRepository enrollments;
+    private final ScheduleConflictChecker scheduleConflicts;
 
-    EnrollmentManagement(EnrollmentRepository enrollments) {
+    EnrollmentManagement(EnrollmentRepository enrollments, ScheduleConflictChecker scheduleConflicts) {
         this.enrollments = enrollments;
+        this.scheduleConflicts = scheduleConflicts;
+    }
+
+    /**
+     * Mô tả chỗ trùng lịch của từng lớp học viên đang học, theo id lớp - {@code modules.academic} hiện ở cổng học
+     * tập. Lớp không trùng thì không có trong kết quả.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> describeScheduleConflicts(UUID studentProfileId) {
+        return scheduleConflicts.describeCurrentConflicts(studentProfileId);
     }
 
     @Transactional(readOnly = true)
     public Optional<EnrollmentSummaryResponse> getEnrollment(UUID enrollmentId) {
         return enrollments.findById(enrollmentId).map(enrollment -> new EnrollmentSummaryResponse(
                 enrollment.getId(), enrollment.getStudentProfileId(), enrollment.getCourseId(),
-                enrollment.getBranchId(), enrollment.getStatus()));
+                enrollment.getBranchId(), enrollment.getStatus(), enrollment.getClassId()));
     }
 
     /**
@@ -81,7 +94,7 @@ public class EnrollmentManagement {
      */
     @Transactional(readOnly = true)
     public List<StudentEnrollmentEntry> listEnrollmentsByStudent(UUID studentProfileId) {
-        return enrollments.search(studentProfileId, null, null, Pageable.unpaged()).stream()
+        return enrollments.search(studentProfileId, null, null, null, Pageable.unpaged()).stream()
                 .map(enrollment -> new StudentEnrollmentEntry(enrollment.getId(), enrollment.getClassId(),
                         enrollment.getCourseId(), enrollment.getStatus(), enrollment.getEnrolledAt(),
                         enrollment.getWithdrawnAt()))
